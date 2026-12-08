@@ -1,0 +1,1264 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
+import {
+  getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+  signOut, reauthenticateWithCredential, updatePassword, EmailAuthProvider
+} from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
+import {
+  getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, getDocs,
+  collection, query, where, orderBy, onSnapshot, arrayUnion, arrayRemove, writeBatch
+} from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAGvZlrTMy8JLZR3KA2R11NMF-V7ADpZRw",
+  authDomain: "taskmanager-3d350.firebaseapp.com",
+  projectId: "taskmanager-3d350",
+  storageBucket: "taskmanager-3d350.firebasestorage.app",
+  messagingSenderId: "138623495374",
+  appId: "1:138623495374:web:4a771e3142e3a89c35f49f",
+  measurementId: "G-6E008L9V83"
+};
+const fbApp = initializeApp(firebaseConfig);
+const auth = getAuth(fbApp);
+const db = getFirestore(fbApp);
+
+(()=>{
+// ══════════════════════════════════
+//  UTILS
+// ══════════════════════════════════
+const $ = id => document.getElementById(id);
+const esc = s => { const d=document.createElement('div'); d.textContent=s; return d.innerHTML; };
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const pad = n => String(n).padStart(2,'0');
+const toISO = (y,m,d) => `${y}-${pad(m+1)}-${pad(d)}`;
+const sanitize = html => {
+  const allowed=['B','I','U','STRONG','EM','UL','OL','LI','BR','P','SPAN','DIV'];
+  const t=document.createElement('div'); t.innerHTML=html;
+  t.querySelectorAll('*').forEach(el=>{
+    if(!allowed.includes(el.tagName)) el.replaceWith(document.createTextNode(el.textContent));
+    else Array.from(el.attributes).forEach(a=>el.removeAttribute(a.name));
+  });
+  return t.innerHTML;
+};
+const today = () => new Date().toISOString().slice(0,10);
+const formatDate = iso => {
+  if(!iso) return 'No date';
+  const d=new Date(iso+'T00:00:00'), t=new Date(); t.setHours(0,0,0,0);
+  const diff=Math.round((d-t)/86400000);
+  if(diff===0) return 'Today'; if(diff===1) return 'Tomorrow'; if(diff===-1) return 'Yesterday';
+  return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:d.getFullYear()!==t.getFullYear()?'numeric':undefined});
+};
+const isOverdue = t => !t.completed && t.due && t.due < today();
+const pRank = {high:0,medium:1,low:2};
+
+// ══════════════════════════════════
+//  SVG ICONS (replace emoji glyphs so rendering is consistent across devices)
+// ══════════════════════════════════
+const ICONS = {
+  alertTriangle:'<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+  clock:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  calendar:'<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+  checkCircle:'<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+  copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  fileText:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>',
+  clipboard:'<rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+  users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'
+};
+function svgIcon(path,size=16){
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;vertical-align:middle;">${path}</svg>`;
+}
+
+const GROUP_ICON_PATHS = {
+  '🚀':'<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>',
+  '💡':'<line x1="9" y1="18" x2="15" y2="18"/><line x1="10" y1="22" x2="14" y2="22"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5.487.487.85 1 1.5 2.5"/>',
+  '🎯':'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  '🛠️':'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  '📋':ICONS.clipboard,
+  '🎨':'<circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
+  '📊':'<line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/>',
+  '💬':'<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
+  '⚡':'<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+  '🌍':'<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  '🏆':'<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>',
+  '🔥':'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  '👥':ICONS.users
+};
+function groupIconSvg(emoji,size=18){
+  return svgIcon(GROUP_ICON_PATHS[emoji]||GROUP_ICON_PATHS['👥'],size);
+}
+
+// ══════════════════════════════════
+//  STATE
+// ══════════════════════════════════
+let currentUser = null;
+let tasks = [];
+let myGroups = [];
+let groupTasksMap = new Map();
+let groupTaskUnsubs = new Map();
+let groupChatMsgs = [];
+let userCache = new Map();
+let unsubTasks = null, unsubGroups = null, unsubChat = null;
+let sortMode = 'date';
+let filterCat = 'all', filterPrio = 'all', filterStatus = 'all';
+let viewMode = 'list';
+let searchQ = '';
+let currentPage = 'myTasks';
+let currentGroup = null;
+let groupSearchQ = '';
+
+// ══════════════════════════════════
+//  FIRESTORE HELPERS
+// ══════════════════════════════════
+async function getUserDoc(uid){
+  if(userCache.has(uid)) return userCache.get(uid);
+  const snap = await getDoc(doc(db,'users',uid));
+  const data = snap.exists() ? {id:uid, ...snap.data()} : {id:uid, username:'Unknown', displayName:'Unknown', email:''};
+  userCache.set(uid,data);
+  return data;
+}
+
+function getMyGroups(){ return myGroups; }
+function getGroupTasks(gid){ return groupTasksMap.get(gid)||[]; }
+
+function reconcileGroupTaskListeners(){
+  const currentIds = new Set(myGroups.map(g=>g.id));
+  for(const [gid,unsub] of groupTaskUnsubs){
+    if(!currentIds.has(gid)){ unsub(); groupTaskUnsubs.delete(gid); groupTasksMap.delete(gid); }
+  }
+  myGroups.forEach(g=>{
+    if(groupTaskUnsubs.has(g.id)) return;
+    const unsub = onSnapshot(collection(db,'groups',g.id,'tasks'), snap=>{
+      groupTasksMap.set(g.id, snap.docs.map(d=>({id:d.id,...d.data()})));
+      renderAll();
+      if(currentGroup && currentGroup.id===g.id) renderGroupTasks();
+    });
+    groupTaskUnsubs.set(g.id, unsub);
+  });
+}
+
+function subscribePersonalTasks(uid){
+  if(unsubTasks) unsubTasks();
+  unsubTasks = onSnapshot(collection(db,'users',uid,'tasks'), snap=>{
+    tasks = snap.docs.map(d=>({id:d.id,...d.data()}));
+    renderAll();
+  });
+}
+
+function subscribeGroups(uid){
+  if(unsubGroups) unsubGroups();
+  const q = query(collection(db,'groups'), where('members','array-contains',uid));
+  unsubGroups = onSnapshot(q, snap=>{
+    myGroups = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+    reconcileGroupTaskListeners();
+    renderGroupsSidebar();
+    if(currentPage==='groups') renderGroupsPage();
+    if(currentPage==='groupDetail' && currentGroup){
+      const updated = myGroups.find(g=>g.id===currentGroup.id);
+      if(updated){ currentGroup=updated; renderGroupDetail(); } else { showPage('groups'); }
+    }
+  });
+}
+
+function subscribeGroupChat(gid){
+  if(unsubChat) unsubChat();
+  const q = query(collection(db,'groups',gid,'chat'), orderBy('createdAt','asc'));
+  unsubChat = onSnapshot(q, snap=>{
+    groupChatMsgs = snap.docs.map(d=>({id:d.id,...d.data()}));
+    renderGroupChat();
+  });
+}
+function unsubscribeGroupChat(){ if(unsubChat){ unsubChat(); unsubChat=null; } groupChatMsgs=[]; }
+
+function teardownAllSubscriptions(){
+  if(unsubTasks){ unsubTasks(); unsubTasks=null; }
+  if(unsubGroups){ unsubGroups(); unsubGroups=null; }
+  unsubscribeGroupChat();
+  groupTaskUnsubs.forEach(unsub=>unsub());
+  groupTaskUnsubs.clear();
+  groupTasksMap.clear();
+  userCache.clear();
+}
+
+// ══════════════════════════════════
+//  THEME
+// ══════════════════════════════════
+const THEME_ICONS = {
+  dark:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>',
+  light:'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>'
+};
+function applyTheme(t){
+  document.body.setAttribute('data-theme',t);
+  $('themeIcon').innerHTML = t==='dark'?THEME_ICONS.dark:THEME_ICONS.light;
+  $('themeLabel').textContent = t==='dark'?'Dark mode':'Light mode';
+  localStorage.setItem('lr-theme',t);
+}
+function initTheme(){
+  const s=localStorage.getItem('lr-theme');
+  applyTheme(s||(window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'));
+}
+$('themeBtn').addEventListener('click',()=>{
+  applyTheme(document.body.getAttribute('data-theme')==='dark'?'light':'dark');
+});
+
+// ══════════════════════════════════
+//  AUTH
+// ══════════════════════════════════
+$('tabLogin').addEventListener('click',()=>{
+  $('tabLogin').classList.add('active'); $('tabRegister').classList.remove('active');
+  $('loginForm').style.display=''; $('registerForm').style.display='none';
+});
+$('tabRegister').addEventListener('click',()=>{
+  $('tabRegister').classList.add('active'); $('tabLogin').classList.remove('active');
+  $('registerForm').style.display=''; $('loginForm').style.display='none';
+});
+const SYNTHETIC_DOMAIN='@ledger.local';
+$('loginBtn').addEventListener('click',async ()=>{
+  const username=$('loginUsername').value.trim();
+  const password=$('loginPassword').value;
+  if(!username||!password){ $('loginErr').textContent='Please fill all fields.'; return; }
+  $('loginErr').textContent='';
+  try{
+    await signInWithEmailAndPassword(auth, username.toLowerCase()+SYNTHETIC_DOMAIN, password);
+  }catch(err){
+    $('loginErr').textContent='Invalid username or password.';
+  }
+});
+$('registerBtn').addEventListener('click',async ()=>{
+  const username=$('regUsername').value.trim();
+  const email=$('regEmail').value.trim();
+  const password=$('regPassword').value;
+  if(!username||!email||!password){ $('registerErr').textContent='Please fill all fields.'; return; }
+  if(password.length<6){ $('registerErr').textContent='Password must be at least 6 characters.'; return; }
+  if(!/^[a-zA-Z0-9_]+$/.test(username)){ $('registerErr').textContent='Username can only contain letters, numbers and underscores.'; return; }
+  $('registerErr').textContent='';
+  const usernameLower=username.toLowerCase();
+  try{
+    const unameSnap=await getDoc(doc(db,'usernames',usernameLower));
+    if(unameSnap.exists()){ $('registerErr').textContent='Username already taken.'; return; }
+    const cred=await createUserWithEmailAndPassword(auth, usernameLower+SYNTHETIC_DOMAIN, password);
+    await setDoc(doc(db,'users',cred.user.uid),{username,email,displayName:username,bio:'',avatarColor:AVATAR_COLORS[0],photoURL:null,createdAt:Date.now()});
+    await setDoc(doc(db,'usernames',usernameLower),{uid:cred.user.uid});
+  }catch(err){
+    $('registerErr').textContent = err.code==='auth/email-already-in-use' ? 'Username already taken.' : (err.message||'Registration failed.');
+  }
+});
+[$('loginUsername'),$('loginPassword')].forEach(el=>el.addEventListener('keydown',e=>e.key==='Enter'&&$('loginBtn').click()));
+[$('regUsername'),$('regEmail'),$('regPassword')].forEach(el=>el.addEventListener('keydown',e=>e.key==='Enter'&&$('registerBtn').click()));
+
+$('logoutBtn').addEventListener('click',()=>signOut(auth));
+
+onAuthStateChanged(auth, async (fbUser)=>{
+  teardownAllSubscriptions();
+  if(!fbUser){
+    currentUser=null; tasks=[]; myGroups=[];
+    $('app').style.display='none'; $('fab').style.display='none';
+    $('authScreen').style.display='flex';
+    $('loginPassword').value=''; $('loginErr').textContent='';
+    return;
+  }
+  currentUser = await getUserDoc(fbUser.uid);
+  $('authScreen').style.display='none';
+  $('app').style.display='block';
+  $('fab').style.display='flex';
+  subscribePersonalTasks(fbUser.uid);
+  subscribeGroups(fbUser.uid);
+  initNotifications();
+  updateSidebarUser();
+  showPage('myTasks');
+});
+
+// ══════════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════════
+function showPage(page, groupId){
+  currentPage=page;
+  if(page!=='groupDetail') unsubscribeGroupChat();
+  closeChatPanel();
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  $('groupDetail').classList.remove('active'); $('groupDetail').style.display='none';
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.querySelectorAll('.group-nav-item').forEach(n=>n.classList.remove('active'));
+  $('fab').style.display='flex';
+
+  if(page==='myTasks'){
+    $('pageMyTasks').classList.add('active');
+    $('navMyTasks').classList.add('active');
+    $('topbarTitle').textContent='My Tasks';
+    renderAll();
+  } else if(page==='groups'){
+    $('pageGroups').classList.add('active');
+    $('navGroups').classList.add('active');
+    $('topbarTitle').textContent='Groups';
+    $('fab').style.display='none';
+    renderGroupsPage();
+  } else if(page==='groupDetail' && groupId){
+    currentGroup=myGroups.find(g=>g.id===groupId);
+    if(!currentGroup) return showPage('groups');
+    $('fab').style.display='none';
+    $('groupDetail').style.display='flex';
+    $('groupDetail').classList.add('active');
+    document.querySelectorAll('.group-nav-item[data-gid="'+groupId+'"]').forEach(n=>n.classList.add('active'));
+    $('topbarTitle').textContent=currentGroup.name;
+    subscribeGroupChat(groupId);
+    renderGroupDetail();
+  }
+  closeSidebar();
+}
+
+$('navMyTasks').addEventListener('click',()=>showPage('myTasks'));
+$('navGroups').addEventListener('click',()=>showPage('groups'));
+$('backToGroups').addEventListener('click',()=>showPage('groups'));
+
+// ══════════════════════════════════
+//  SIDEBAR (MOBILE)
+// ══════════════════════════════════
+function openSidebar(){ $('sidebar').classList.add('open'); $('sidebarBackdrop').classList.add('open'); }
+function closeSidebar(){ $('sidebar').classList.remove('open'); $('sidebarBackdrop').classList.remove('open'); }
+$('mobileMenuBtn').addEventListener('click', openSidebar);
+$('sidebarBackdrop').addEventListener('click', closeSidebar);
+
+function openChatPanel(){ $('groupChatPanel').classList.add('open'); $('chatBackdrop').classList.add('open'); }
+function closeChatPanel(){ $('groupChatPanel').classList.remove('open'); $('chatBackdrop').classList.remove('open'); }
+$('toggleChatBtn').addEventListener('click', ()=>{
+  $('groupChatPanel').classList.contains('open') ? closeChatPanel() : openChatPanel();
+});
+$('chatBackdrop').addEventListener('click', closeChatPanel);
+
+// ══════════════════════════════════
+//  TASKS — MY TASKS
+// ══════════════════════════════════
+function getAssignedGroupTasks(){
+  if(!currentUser) return [];
+  return getMyGroups().flatMap(g=>{
+    return getGroupTasks(g.id)
+      .filter(t=> t.assignedTo===currentUser.id || t.assignedTo==='all')
+      .map(t=>({...t, _fromGroup:g.name, _groupId:g.id}));
+  });
+}
+
+function getAllMyTasks(){
+  const personal=tasks;
+  const assigned=getAssignedGroupTasks();
+  const ids=new Set(personal.map(t=>t.id));
+  return [...personal, ...assigned.filter(t=>!ids.has(t.id))];
+}
+
+function getFiltered(){
+  const q=searchQ.toLowerCase();
+  return getAllMyTasks().filter(t=>{
+    if(q && !t.title.toLowerCase().includes(q) && !(t.description||'').toLowerCase().includes(q)) return false;
+    if(filterCat!=='all' && t.category!==filterCat) return false;
+    if(filterPrio!=='all' && t.priority!==filterPrio) return false;
+    if(filterStatus==='pending' && (t.completed||isOverdue(t))) return false;
+    if(filterStatus==='completed' && !t.completed) return false;
+    if(filterStatus==='overdue' && !isOverdue(t)) return false;
+    return true;
+  }).sort((a,b)=>{
+    if(a.completed!==b.completed) return a.completed?1:-1;
+    if(sortMode==='priority') return pRank[a.priority]-pRank[b.priority]||(a.due||'9')<(b.due||'9')?-1:1;
+    const ad=a.due||'9999', bd=b.due||'9999';
+    return ad<bd?-1:ad>bd?1:pRank[a.priority]-pRank[b.priority];
+  });
+}
+
+function animNum(el, to, suffix='', duration=1200){
+  const from=parseFloat(el.dataset.val||'0')||0;
+  el.dataset.val=to;
+  if(from===to){el.textContent=to+suffix;return;}
+  const start=performance.now();
+  const ease=x=>1-Math.pow(1-x,4);
+  const tick=now=>{
+    const p=Math.min((now-start)/duration,1);
+    el.textContent=Math.round(from+(to-from)*ease(p))+suffix;
+    if(p<1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+function renderStats(){
+  const all=getAllMyTasks();
+  const total=all.length, done=all.filter(t=>t.completed).length;
+  const overdue=all.filter(isOverdue).length, pending=total-done;
+  const prog=total?Math.round(done/total*100):0;
+  animNum($('sTotal'),total); animNum($('sDone'),done);
+  animNum($('sPending'),pending); animNum($('sOverdue'),overdue);
+  animNum($('sProgress'),prog,'%');
+  $('bDone').style.width=(total?done/total*100:0)+'%';
+  $('bPending').style.width=(total?pending/total*100:0)+'%';
+  $('bOverdue').style.width=(total?overdue/total*100:0)+'%';
+  $('bProgress').style.width=prog+'%';
+  const badge=$('myTasksBadge');
+  if(pending>0){badge.textContent=pending;badge.style.display='';}else badge.style.display='none';
+}
+
+function renderCategories(){
+  const cats=[...new Set(tasks.map(t=>t.category).filter(Boolean))].sort();
+  const panel=$('csCatPanel');
+  const cur=filterCat;
+  panel.innerHTML=[{val:'all',label:'All categories'},...cats.map(c=>({val:c,label:c}))].map(o=>
+    `<div class="cs-option${o.val===cur?' sel':''}" data-val="${esc(o.val)}">${esc(o.label)}</div>`).join('');
+  panel.querySelectorAll('.cs-option').forEach(o=>o.addEventListener('click',()=>{
+    filterCat=o.dataset.val;
+    $('csCatTrigger').childNodes[0].textContent=(filterCat==='all'?'All categories':filterCat)+' ';
+    panel.querySelectorAll('.cs-option').forEach(x=>x.classList.toggle('sel',x.dataset.val===filterCat));
+    closeAllCS(); renderTaskList();
+  }));
+  const dl=$('catList');
+  dl.innerHTML=cats.map(c=>`<option value="${esc(c)}">`).join('');
+}
+
+function renderTaskList(){
+  const list=getFiltered();
+  const container=$('taskList');
+  container.className='task-list'+(viewMode==='grid'?' grid-mode':'');
+  if(!list.length){
+    container.innerHTML=`<div class="empty"><div class="icon">${svgIcon(ICONS.fileText,32)}</div><div style="font-family:Manrope,sans-serif;font-size:15px;font-weight:600;margin-bottom:4px">No tasks found</div><div>Try adjusting filters or add a new task.</div></div>`;
+    return;
+  }
+  container.innerHTML=list.map((t,i)=>`
+  <div class="task-card${t.completed?' completed':''}${isOverdue(t)?' overdue':''}" data-id="${t.id}" style="transition-delay:${Math.min(i*40,400)}ms">
+    <button class="chk${t.completed?' done':''}" data-action="toggle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></button>
+    <div class="task-body">
+      <div class="task-title">${esc(t.title)}</div>
+      ${t.description?`<div class="task-desc-preview">${sanitize(t.description)}</div>`:''}
+      <div class="task-meta">
+        <span class="chip p${t.priority[0]}">${t.priority}</span>
+        ${t.category?`<span class="chip cat">${esc(t.category)}</span>`:''}
+        <span class="chip due${isOverdue(t)?' od':''}">${formatDate(t.due)}</span>
+        ${t._fromGroup?`<span class="chip" style="background:var(--teal-dim);color:#A8F0E5;border-color:var(--teal-dim);display:inline-flex;align-items:center;gap:3px;">${svgIcon(ICONS.users,11)} ${esc(t._fromGroup)}</span>`:''}
+      </div>
+    </div>
+    <div class="task-actions-wrap">
+      <button class="more-btn" data-action="more"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
+      <div class="more-menu">
+        <button class="more-item" data-action="edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg> Edit</button>
+        <button class="more-item del" data-action="delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> Delete</button>
+      </div>
+    </div>
+  </div>`).join('');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>container.querySelectorAll('.task-card').forEach(c=>c.classList.add('in'))));
+}
+
+function renderAll(){
+  renderStats();
+  renderCategories();
+  $('taskList').style.display = viewMode==='calendar' ? 'none' : '';
+  $('calView').style.display = viewMode==='calendar' ? 'block' : 'none';
+  if(viewMode==='calendar') renderCalView();
+  else renderTaskList();
+  renderNotifPanel();
+}
+
+// Task list interactions
+$('taskList').addEventListener('click', async e=>{
+  const btn=e.target.closest('[data-action]'); if(!btn) return;
+  const card=e.target.closest('.task-card');
+  const id=card?.dataset.id;
+  const task=getAllMyTasks().find(t=>t.id===id);
+  const action=btn.dataset.action;
+
+  if(action==='toggle'&&task){
+    if(task._groupId) await updateDoc(doc(db,'groups',task._groupId,'tasks',id),{completed:!task.completed});
+    else await updateDoc(doc(db,'users',currentUser.id,'tasks',id),{completed:!task.completed});
+  }
+  else if(action==='more'){
+    const wrap=btn.closest('.task-actions-wrap');
+    const isOpen=wrap.classList.contains('open');
+    document.querySelectorAll('.task-actions-wrap.open').forEach(w=>{w.classList.remove('open');card?.classList.remove('menu-open');});
+    if(!isOpen){wrap.classList.add('open');card.classList.add('menu-open');}
+  }
+  else if(action==='edit'&&task){ openTaskModal(task, task._groupId||null); }
+  else if(action==='delete'&&task){
+    card.classList.add('removing');
+    card.style.transitionDelay='0ms';
+    setTimeout(()=>{
+      if(task._groupId) deleteDoc(doc(db,'groups',task._groupId,'tasks',id));
+      else deleteDoc(doc(db,'users',currentUser.id,'tasks',id));
+    },200);
+  }
+});
+document.addEventListener('click', e=>{
+  if(!e.target.closest('.task-actions-wrap')){
+    document.querySelectorAll('.task-actions-wrap.open').forEach(w=>{
+      w.classList.remove('open');
+      w.closest('.task-card')?.classList.remove('menu-open');
+    });
+  }
+});
+
+// Filters / search / sort
+$('searchInput').addEventListener('input',e=>{ searchQ=e.target.value; renderTaskList(); });
+['sortDate','sortPrio'].forEach(id=>{
+  $(id).addEventListener('click',()=>{
+    sortMode=id==='sortDate'?'date':'priority';
+    $('sortDate').classList.toggle('active',sortMode==='date');
+    $('sortPrio').classList.toggle('active',sortMode==='priority');
+    renderTaskList();
+  });
+});
+let calendarViewMonth = new Date();
+
+['viewList','viewGrid','viewCalendar'].forEach(id=>{
+  $(id)&&$(id).addEventListener('click',()=>{
+    viewMode=id==='viewList'?'list':id==='viewGrid'?'grid':'calendar';
+    $('viewList').classList.toggle('active',viewMode==='list');
+    $('viewGrid').classList.toggle('active',viewMode==='grid');
+    $('viewCalendar').classList.toggle('active',viewMode==='calendar');
+    $('taskList').style.display=viewMode==='calendar'?'none':'';
+    $('calView').style.display=viewMode==='calendar'?'block':'none';
+    if(viewMode==='calendar') renderCalView();
+    else renderTaskList();
+  });
+});
+
+function renderCalView(){
+  const y=calendarViewMonth.getFullYear(), m=calendarViewMonth.getMonth();
+  $('calViewTitle').textContent=MONTHS[m]+' '+y;
+  $('calViewWeekdays').innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div style="text-align:center;font-size:11px;font-family:'Manrope',sans-serif;font-weight:700;color:var(--text-faint);text-transform:uppercase">${d}</div>`).join('');
+  let off=new Date(y,m,1).getDay()-1; if(off<0)off=6;
+  const dim=new Date(y,m+1,0).getDate();
+  const prev=new Date(y,m,0).getDate();
+  const td=today();
+  const taskMap={};
+  getAllMyTasks().forEach(t=>{ if(t.due){ if(!taskMap[t.due])taskMap[t.due]=[]; taskMap[t.due].push(t); } });
+  let cells=[];
+  for(let i=off;i>0;i--) cells.push({d:prev-i+1,muted:true});
+  for(let d=1;d<=dim;d++) cells.push({d,iso:toISO(y,m,d)});
+  while(cells.length%7) cells.push({d:cells.length-off-dim+1,muted:true});
+  const grid=$('calViewGrid');
+  grid.innerHTML=cells.map(c=>{
+    const dayTasks=(!c.muted&&c.iso&&taskMap[c.iso])||[];
+    const isToday=c.iso===td;
+    const vis=dayTasks.slice(0,3), extra=dayTasks.length-vis.length;
+    return `<div class="cv-cell${c.muted?' cv-muted':''}${isToday?' cv-today':''}${dayTasks.length?' has-tasks':''}">
+      <div class="cv-day-num">${c.d}</div>
+      ${vis.map(t=>`<div class="cv-task-chip p${t.priority[0]}${t.completed?' done':''}" data-id="${t.id}" title="${esc(t.title)}">${esc(t.title)}</div>`).join('')}
+      ${extra>0?`<div class="cv-more">+${extra} more</div>`:''}
+    </div>`;
+  }).join('');
+  grid.querySelectorAll('.cv-task-chip[data-id]').forEach(el=>{
+    el.addEventListener('click',e=>{ e.stopPropagation(); const t=getAllMyTasks().find(x=>x.id===el.dataset.id); if(t) openTaskModal(t, t._groupId||null); });
+  });
+}
+
+$('calViewPrev').addEventListener('click',()=>{ calendarViewMonth.setMonth(calendarViewMonth.getMonth()-1); renderCalView(); });
+$('calViewNext').addEventListener('click',()=>{ calendarViewMonth.setMonth(calendarViewMonth.getMonth()+1); renderCalView(); });
+
+// Custom selects (priority & status)
+[['csCategory','csCatTrigger','csCatPanel','filterCat'],['csPriority','csPrioTrigger','csPrioPanel','filterPrio'],['csStatus','csStatusTrigger','csStatusPanel','filterStatus']].forEach(([wrapId,trigId,panId,varName])=>{
+  const wrap=$(wrapId), trig=$(trigId), panel=$(panId);
+  trig.addEventListener('click', e=>{ e.stopPropagation(); closeAllCS(wrap); wrap.classList.toggle('open'); });
+  panel.addEventListener('click', e=>{
+    const opt=e.target.closest('.cs-option'); if(!opt) return;
+    const val=opt.dataset.val;
+    if(varName==='filterPrio') filterPrio=val;
+    else if(varName==='filterStatus') filterStatus=val;
+    else if(varName==='filterCat') filterCat=val;
+    trig.childNodes[0].textContent=opt.textContent+' ';
+    panel.querySelectorAll('.cs-option').forEach(o=>o.classList.toggle('sel',o.dataset.val===val));
+    closeAllCS(); renderTaskList();
+  });
+});
+function closeAllCS(except){
+  document.querySelectorAll('.cs-wrap.open').forEach(w=>{ if(w!==except) w.classList.remove('open'); });
+}
+document.addEventListener('click', e=>{ if(!e.target.closest('.cs-wrap')) closeAllCS(); });
+
+// Modal priority custom dropdown
+const fPrioWrap=$('fPrioWrap'), fPrioTrig=$('fPrioTrigger'), fPrioPanel=$('fPrioPanel');
+fPrioTrig.addEventListener('click', e=>{ e.stopPropagation(); closeAllCS(fPrioWrap); fPrioWrap.classList.toggle('open'); });
+fPrioPanel.querySelectorAll('.cs-option').forEach(opt=>{
+  opt.addEventListener('click',()=>{
+    const val=opt.dataset.val;
+    $('fPriority').value=val;
+    $('fPrioLabel').textContent=opt.textContent;
+    fPrioPanel.querySelectorAll('.cs-option').forEach(o=>o.classList.toggle('sel',o.dataset.val===val));
+    fPrioWrap.classList.remove('open');
+  });
+});
+
+// ══════════════════════════════════
+//  TASK MODAL
+// ══════════════════════════════════
+let editingTaskId=null, editingGroupId=null;
+async function openTaskModal(task, groupId){
+  editingTaskId=task?task.id:null;
+  editingGroupId=groupId||null;
+  $('taskModalTitle').textContent=task?'Edit task':'New task';
+  $('taskSave').textContent=task?'Save changes':'Save task';
+  $('fTitle').value=task?task.title:'';
+  $('fDesc').innerHTML=task?(task.description||''):'';
+  $('fCategory').value=task?task.category||'':'';
+  $('fPriority').value=task?task.priority:'medium';
+  const prioVal=task?task.priority:'medium';
+  $('fPriority').value=prioVal;
+  $('fPrioLabel').textContent=prioVal.charAt(0).toUpperCase()+prioVal.slice(1);
+  $('fPrioPanel').querySelectorAll('.cs-option').forEach(o=>o.classList.toggle('sel',o.dataset.val===prioVal));
+  $('fDue').value=task?task.due||'':'';
+  // Sync custom date picker label
+  if(typeof setDueDate==='function') setDueDate(task?task.due||'':''); else { $('fDue').value=task?task.due||'':''; }
+
+  if(groupId){
+    $('fAssignField').style.display='';
+    const group=myGroups.find(g=>g.id===groupId);
+    const memberDocs=await Promise.all((group?.members||[]).map(getUserDoc));
+    const members=[{id:'',label:'Unassigned',initials:'—',color:''},{id:'all',label:'All Members',initials:'★',color:'linear-gradient(135deg,var(--teal),var(--violet))'},...memberDocs.map(u=>
+      ({id:u.id,label:u.username,initials:u.username[0].toUpperCase(),color:'linear-gradient(135deg,var(--coral),var(--amber))'})
+    )];
+
+    // Set hidden input value
+    $('fAssign').value=task?.assignedTo||'';
+
+    // Build custom dropdown
+    const panel=$('fAssignPanel');
+    function buildAssignPanel(){
+      const cur=$('fAssign').value;
+      panel.innerHTML=members.map(m=>`
+        <div class="cs-option${m.id===cur?' sel':''}" data-val="${esc(m.id)}" style="gap:10px;">
+          <div style="width:26px;height:26px;border-radius:50%;background:${m.color||'var(--border)'};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;font-family:'Manrope',sans-serif;color:${m.color?'#1A1410':'var(--text-dim)'};flex-shrink:0;">${m.initials}</div>
+          <span>${esc(m.label)}</span>
+        </div>`).join('');
+      panel.querySelectorAll('.cs-option').forEach(opt=>{
+        opt.addEventListener('click',()=>{
+          const val=opt.dataset.val;
+          $('fAssign').value=val;
+          const mem=members.find(m=>m.id===val);
+          $('fAssignText').textContent=mem?mem.label:'Unassigned';
+          panel.querySelectorAll('.cs-option').forEach(o=>o.classList.toggle('sel',o.dataset.val===val));
+          $('fAssignWrap').classList.remove('open');
+        });
+      });
+    }
+    buildAssignPanel();
+    // Set trigger label
+    const curMem=members.find(m=>m.id===(task?.assignedTo||''));
+    $('fAssignText').textContent=curMem?curMem.label:'Unassigned';
+
+    // Trigger click
+    $('fAssignTrigger').onclick=e=>{ e.stopPropagation(); closeAllCS($('fAssignWrap')); $('fAssignWrap').classList.toggle('open'); };
+  } else { $('fAssignField').style.display='none'; }
+
+  $('taskOverlay').classList.add('open');
+  setTimeout(()=>$('fTitle').focus(),50);
+}
+function closeTaskModal(){ $('taskOverlay').classList.remove('open'); editingTaskId=null; editingGroupId=null; if(typeof closeCalPicker==='function') closeCalPicker(); }
+
+$('taskCancel').addEventListener('click', closeTaskModal);
+$('taskOverlay').addEventListener('click', e=>{ if(e.target===$('taskOverlay')) closeTaskModal(); });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') { closeTaskModal(); closeGroupModal(); closeInviteModal(); } });
+
+$('taskSave').addEventListener('click',async ()=>{
+  const title=$('fTitle').value.trim();
+  if(!title) return;
+  const data={ title, description:$('fDesc').innerHTML.trim(), category:$('fCategory').value.trim(), priority:$('fPriority').value, due:$('fDue').value, assignedTo:$('fAssign').value||null };
+
+  if(editingGroupId){
+    if(editingTaskId) await updateDoc(doc(db,'groups',editingGroupId,'tasks',editingTaskId), data);
+    else await addDoc(collection(db,'groups',editingGroupId,'tasks'), {completed:false,createdAt:Date.now(),...data});
+  } else {
+    if(editingTaskId) await updateDoc(doc(db,'users',currentUser.id,'tasks',editingTaskId), data);
+    else await addDoc(collection(db,'users',currentUser.id,'tasks'), {completed:false,createdAt:Date.now(),...data});
+  }
+  closeTaskModal();
+});
+
+// Rich editor
+document.querySelector('.rich-toolbar').addEventListener('mousedown', e=>{
+  const btn=e.target.closest('.rich-btn[data-cmd]'); if(!btn) return;
+  e.preventDefault(); document.execCommand(btn.dataset.cmd,false,null);
+  document.querySelectorAll('.rich-btn[data-cmd]').forEach(b=>{
+    b.classList.toggle('active',document.queryCommandState(b.dataset.cmd));
+  });
+});
+
+$('addTaskBtn')&&$('addTaskBtn').addEventListener('click',()=>openTaskModal(null));
+$('fab').addEventListener('click',()=>{ currentPage==='myTasks'?openTaskModal(null):currentPage==='groupDetail'?openTaskModal(null,currentGroup?.id):null; });
+
+// ══════════════════════════════════
+//  GROUPS
+// ══════════════════════════════════
+const GROUP_COLORS=['#FF6B4A','#2DD4BF','#F5B942','#9B8CFF','#F472B6','#34D399'];
+
+function renderGroupsSidebar(){
+  const myGroups=getMyGroups();
+  const list=$('groupsNavList');
+  const empty=$('groupsNavEmpty');
+  empty.style.display=myGroups.length?'none':'';
+  list.innerHTML=myGroups.map(g=>`
+    <button class="group-nav-item${currentGroup&&currentGroup.id===g.id?' active':''}" data-gid="${g.id}">
+      <span style="display:inline-flex;">${groupIconSvg(g.emoji||'👥',14)}</span>
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(g.name)}</span>
+    </button>`).join('');
+  list.querySelectorAll('.group-nav-item').forEach(btn=>{
+    btn.addEventListener('click',()=>showPage('groupDetail',btn.dataset.gid));
+  });
+}
+
+function renderGroupsPage(){
+  const myGroups=getMyGroups();
+  const grid=$('groupsGrid');
+  const cards=myGroups.map((g,i)=>{
+    const groupTasks=getGroupTasks(g.id).length;
+    const members=g.members?.length||0;
+    const isOwner=g.ownerId===currentUser.id;
+    return `<div class="group-card" data-gid="${g.id}" style="position:relative;">
+      ${isOwner?`<button class="group-delete-btn" data-gid="${g.id}" title="Delete group" style="position:absolute;top:12px;right:12px;width:28px;height:28px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text-faint);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:border-color .15s,color .15s,background .15s;z-index:1;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      </button>`:`<button class="group-leave-btn" data-gid="${g.id}" title="Leave group" style="position:absolute;top:12px;right:12px;width:28px;height:28px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text-faint);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:border-color .15s,color .15s,background .15s;z-index:1;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      </button>`}
+      <div class="group-card-head">
+        <div class="group-icon" style="background:${GROUP_COLORS[i%GROUP_COLORS.length]}22">${groupIconSvg(g.emoji||'👥',20)}</div>
+        <div>
+          <div class="group-name">${esc(g.name)}</div>
+        </div>
+      </div>
+      <div class="group-desc">${esc(g.description||'No description')}</div>
+      <div class="group-meta">
+        <span style="display:flex;align-items:center;gap:4px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          ${members} member${members!==1?'s':''}
+        </span>
+        <span style="display:flex;align-items:center;gap:4px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          ${groupTasks} task${groupTasks!==1?'s':''}
+        </span>
+      </div>
+    </div>`;
+  }).join('');
+  grid.innerHTML=cards+`<div class="create-group-card" id="createGroupBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+    <span>Create new group</span>
+  </div>
+  <div class="create-group-card" id="joinGroupBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 11l-3-3m0 0l-3 3m3-3v8"/></svg>
+    <span>Join a group</span>
+  </div>`;
+  grid.querySelectorAll('.group-card').forEach(c=>{
+    c.addEventListener('click', e=>{
+      if(e.target.closest('.group-delete-btn')||e.target.closest('.group-leave-btn')) return;
+      showPage('groupDetail',c.dataset.gid);
+    });
+  });
+  grid.querySelectorAll('.group-delete-btn').forEach(btn=>{
+    btn.addEventListener('mouseenter',()=>{ btn.style.borderColor='var(--coral)'; btn.style.color='var(--coral)'; btn.style.background='var(--coral-dim)'; });
+    btn.addEventListener('mouseleave',()=>{ btn.style.borderColor='var(--border)'; btn.style.color='var(--text-faint)'; btn.style.background='transparent'; });
+    btn.addEventListener('click', async e=>{
+      e.stopPropagation();
+      const gid=btn.dataset.gid;
+      if(!confirm(`Delete group "${myGroups.find(g=>g.id===gid)?.name}"? This cannot be undone.`)) return;
+      const [taskDocs,chatDocs]=await Promise.all([getDocs(collection(db,'groups',gid,'tasks')),getDocs(collection(db,'groups',gid,'chat'))]);
+      const batch=writeBatch(db);
+      taskDocs.forEach(d=>batch.delete(d.ref));
+      chatDocs.forEach(d=>batch.delete(d.ref));
+      batch.delete(doc(db,'groups',gid));
+      await batch.commit();
+    });
+  });
+  grid.querySelectorAll('.group-leave-btn').forEach(btn=>{
+    btn.addEventListener('mouseenter',()=>{ btn.style.borderColor='var(--coral)'; btn.style.color='var(--coral)'; btn.style.background='var(--coral-dim)'; });
+    btn.addEventListener('mouseleave',()=>{ btn.style.borderColor='var(--border)'; btn.style.color='var(--text-faint)'; btn.style.background='transparent'; });
+    btn.addEventListener('click', async e=>{
+      e.stopPropagation();
+      const gid=btn.dataset.gid;
+      if(!confirm(`Leave group "${myGroups.find(g=>g.id===gid)?.name}"?`)) return;
+      await updateDoc(doc(db,'groups',gid),{members:arrayRemove(currentUser.id)});
+    });
+  });
+  $('createGroupBtn').addEventListener('click', openGroupModal);
+  $('joinGroupBtn').addEventListener('click', openJoinModal);
+}
+
+async function renderGroupDetail(){
+  if(!currentGroup) return;
+  $('groupDetailName').textContent=currentGroup.name;
+  // Members bar
+  const memberDocs=await Promise.all((currentGroup.members||[]).map(getUserDoc));
+  const membersBar=$('groupMembersBar');
+  membersBar.innerHTML=memberDocs.map(u=>
+    `<div class="member-avatar" title="${esc(u.username)}">${u.username[0].toUpperCase()}</div>`
+  ).join('');
+  // Invite + copy-code buttons (built as one string — reassigning innerHTML twice would
+  // destroy and recreate earlier nodes, silently dropping their listeners)
+  const isOwner=currentGroup.ownerId===currentUser.id;
+  membersBar.innerHTML+=(isOwner?`<button class="invite-btn" id="openInviteBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><path d="M12 5v14M5 12h14"/></svg>
+      Invite
+    </button>`:'')+`<button class="invite-btn" id="copyCodeBtn" title="Anyone with this code can join the group">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    Copy group code
+  </button>`;
+  if(isOwner) $('openInviteBtn').addEventListener('click',openInviteModal);
+  $('copyCodeBtn').addEventListener('click',async ()=>{
+    try{ await navigator.clipboard.writeText(currentGroup.id); showToast('soon',ICONS.copy,'Copied',`Group code copied — share it so others can join`); }
+    catch(err){ prompt('Copy this group code:', currentGroup.id); }
+  });
+  $('chatMembersLabel').textContent=(currentGroup.members?.length||0)+' member'+(currentGroup.members?.length!==1?'s':'');
+  renderGroupTasks();
+  renderGroupChat();
+  $('addGroupTaskBtn').onclick=()=>openTaskModal(null,currentGroup.id);
+  $('groupSearchInput').oninput=e=>{ groupSearchQ=e.target.value; renderGroupTasks(); };
+}
+
+async function renderGroupTasks(){
+  if(!currentGroup) return;
+  const q=groupSearchQ.toLowerCase();
+  const gt=getGroupTasks(currentGroup.id).filter(t=>!q||t.title.toLowerCase().includes(q));
+  const container=$('groupTaskList');
+  if(!gt.length){
+    container.innerHTML=`<div class="empty"><div class="icon">${svgIcon(ICONS.clipboard,32)}</div><div style="font-family:Manrope,sans-serif;font-size:14px;font-weight:600;margin-bottom:4px">No group tasks yet</div><div>Add the first task for this group.</div></div>`;
+    return;
+  }
+  const assigneeIds=[...new Set(gt.map(t=>t.assignedTo).filter(a=>a&&a!=='all'))];
+  const assigneeDocs=await Promise.all(assigneeIds.map(getUserDoc));
+  const assigneeMap=new Map(assigneeDocs.map(u=>[u.id,u]));
+  container.innerHTML=gt.map((t,i)=>{
+    const assignedUser=t.assignedTo==='all'?{username:'All Members',isAll:true}:t.assignedTo?assigneeMap.get(t.assignedTo):null;
+    return `<div class="task-card${t.completed?' completed':''}${isOverdue(t)?' overdue':''}" data-id="${t.id}" data-group="1" style="transition-delay:${Math.min(i*40,400)}ms">
+      <button class="chk${t.completed?' done':''}" data-action="gtoggle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></button>
+      <div class="task-body">
+        <div class="task-title">${esc(t.title)}</div>
+        ${t.description?`<div class="task-desc-preview">${sanitize(t.description)}</div>`:''}
+        <div class="task-meta">
+          <span class="chip p${t.priority[0]}">${t.priority}</span>
+          ${t.category?`<span class="chip cat">${esc(t.category)}</span>`:''}
+          <span class="chip due${isOverdue(t)?' od':''}">${formatDate(t.due)}</span>
+          ${assignedUser?`<span class="chip assigned" style="${assignedUser.isAll?'background:var(--teal-dim);color:#A8F0E5;border-color:var(--teal-dim)':''}">
+            ${assignedUser.isAll?'★':''} ${esc(assignedUser.username)}</span>`:''}
+        </div>
+      </div>
+      <div class="task-actions-wrap">
+        <button class="more-btn" data-action="more"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
+        <div class="more-menu">
+          <button class="more-item" data-action="gedit">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg> Edit</button>
+          <button class="more-item del" data-action="gdelete">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> Delete</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>container.querySelectorAll('.task-card').forEach(c=>c.classList.add('in'))));
+}
+
+$('groupTaskList').addEventListener('click',async e=>{
+  const btn=e.target.closest('[data-action]'); if(!btn||!currentGroup) return;
+  const card=e.target.closest('.task-card');
+  const id=card?.dataset.id;
+  const action=btn.dataset.action;
+  const task=getGroupTasks(currentGroup.id).find(t=>t.id===id);
+
+  if(action==='gtoggle'&&task) await updateDoc(doc(db,'groups',currentGroup.id,'tasks',id),{completed:!task.completed});
+  else if(action==='more'){
+    const wrap=btn.closest('.task-actions-wrap');
+    const isOpen=wrap.classList.contains('open');
+    document.querySelectorAll('.task-actions-wrap.open').forEach(w=>w.classList.remove('open'));
+    if(!isOpen) wrap.classList.add('open');
+  }
+  else if(action==='gedit'&&task){ openTaskModal(task,currentGroup.id); }
+  else if(action==='gdelete'&&task){
+    card.classList.add('removing');
+    setTimeout(()=>{ deleteDoc(doc(db,'groups',currentGroup.id,'tasks',id)); },200);
+  }
+});
+
+// ── GROUP CHAT ──
+async function renderGroupChat(){
+  if(!currentGroup) return;
+  const msgs=groupChatMsgs;
+  const container=$('chatMessages');
+  if(!msgs.length){
+    container.innerHTML='<div style="text-align:center;padding:20px;color:var(--text-faint);font-size:13px">No messages yet. Start the conversation!</div>';
+    return;
+  }
+  const senderIds=[...new Set(msgs.map(m=>m.userId))];
+  const senderDocs=await Promise.all(senderIds.map(getUserDoc));
+  const senderMap=new Map(senderDocs.map(u=>[u.id,u]));
+  container.innerHTML=msgs.map(m=>{
+    const isMine=m.userId===currentUser.id;
+    const u=senderMap.get(m.userId);
+    const name=u?u.username:'Unknown';
+    const time=new Date(m.createdAt).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+    return `<div class="chat-msg ${isMine?'mine':'theirs'}">
+      ${!isMine?`<div style="font-size:10.5px;color:var(--text-faint);margin-bottom:3px;font-family:'Manrope',sans-serif;font-weight:700">${esc(name)}</div>`:''}
+      <div class="bubble">${esc(m.text)}</div>
+      <div class="chat-meta ${isMine?'mine':''}">${time}</div>
+    </div>`;
+  }).join('');
+  container.scrollTop=container.scrollHeight;
+}
+
+async function sendChatMessage(){
+  const text=$('chatInput').value.trim();
+  if(!text||!currentGroup) return;
+  $('chatInput').value='';
+  await addDoc(collection(db,'groups',currentGroup.id,'chat'), {userId:currentUser.id,text,createdAt:Date.now()});
+}
+$('chatSend').addEventListener('click',sendChatMessage);
+$('chatInput').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); sendChatMessage(); }
+});
+
+// ── GROUP MODAL ──
+function openGroupModal(){
+  $('groupOverlay').classList.add('open');
+  $('gName').value=''; $('gDesc').value='';
+  $('gEmoji').value='🚀';
+  // Reset picker selection
+  document.querySelectorAll('.emoji-choice').forEach(b=>{
+    const sel = b.dataset.emoji==='🚀';
+    b.style.borderColor = sel ? 'var(--accent)' : 'var(--border)';
+    b.classList.toggle('sel', sel);
+  });
+  setTimeout(()=>$('gName').focus(),50);
+}
+
+// Wire emoji picker
+document.querySelectorAll('.emoji-choice').forEach(btn=>{
+  btn.innerHTML=groupIconSvg(btn.dataset.emoji,20);
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.emoji-choice').forEach(b=>{ b.style.borderColor='var(--border)'; b.classList.remove('sel'); });
+    btn.style.borderColor='var(--accent)';
+    btn.classList.add('sel');
+    $('gEmoji').value=btn.dataset.emoji;
+  });
+  btn.addEventListener('mouseenter',()=>{ if(!btn.classList.contains('sel')) btn.style.transform='scale(1.12)'; });
+  btn.addEventListener('mouseleave',()=>{ btn.style.transform=''; });
+});
+function closeGroupModal(){ $('groupOverlay').classList.remove('open'); }
+$('groupCancel').addEventListener('click',closeGroupModal);
+$('groupOverlay').addEventListener('click',e=>{ if(e.target===$('groupOverlay')) closeGroupModal(); });
+$('groupSave').addEventListener('click',async ()=>{
+  const name=$('gName').value.trim();
+  if(!name) return;
+  const group={name,description:$('gDesc').value.trim(),emoji:$('gEmoji').value||'👥',ownerId:currentUser.id,members:[currentUser.id],createdAt:Date.now()};
+  const ref=await addDoc(collection(db,'groups'),group);
+  closeGroupModal();
+  showPage('groupDetail',ref.id);
+});
+
+// ── INVITE MODAL ──
+function openInviteModal(){ $('inviteOverlay').classList.add('open'); $('inviteUsername').value=''; $('inviteErr').textContent=''; setTimeout(()=>$('inviteUsername').focus(),50); }
+function closeInviteModal(){ $('inviteOverlay').classList.remove('open'); }
+$('inviteCancel').addEventListener('click',closeInviteModal);
+$('inviteOverlay').addEventListener('click',e=>{ if(e.target===$('inviteOverlay')) closeInviteModal(); });
+$('inviteSave').addEventListener('click',async ()=>{
+  const username=$('inviteUsername').value.trim();
+  if(!username){ $('inviteErr').textContent='Enter a username.'; return; }
+  const usernameLower=username.toLowerCase();
+  const unameSnap=await getDoc(doc(db,'usernames',usernameLower));
+  if(!unameSnap.exists()){ $('inviteErr').textContent='User not found.'; return; }
+  const targetUid=unameSnap.data().uid;
+  if(targetUid===currentUser.id){ $('inviteErr').textContent="You're already in this group."; return; }
+  if(currentGroup.members.includes(targetUid)){ $('inviteErr').textContent='User is already a member.'; return; }
+  await updateDoc(doc(db,'groups',currentGroup.id),{members:arrayUnion(targetUid)});
+  closeInviteModal();
+  const target=await getUserDoc(targetUid);
+  showToast('soon',ICONS.checkCircle,'Invited',`${target.username} added to ${currentGroup.name}`);
+});
+
+// ── JOIN GROUP MODAL ──
+function openJoinModal(){ $('joinOverlay').classList.add('open'); $('joinCode').value=''; $('joinErr').textContent=''; setTimeout(()=>$('joinCode').focus(),50); }
+function closeJoinModal(){ $('joinOverlay').classList.remove('open'); }
+$('joinCancel').addEventListener('click',closeJoinModal);
+$('joinOverlay').addEventListener('click',e=>{ if(e.target===$('joinOverlay')) closeJoinModal(); });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeJoinModal(); });
+$('joinSave').addEventListener('click',async ()=>{
+  const code=$('joinCode').value.trim();
+  if(!code){ $('joinErr').textContent='Enter a group code.'; return; }
+  const groupSnap=await getDoc(doc(db,'groups',code));
+  if(!groupSnap.exists()){ $('joinErr').textContent='Group not found.'; return; }
+  if((groupSnap.data().members||[]).includes(currentUser.id)){ $('joinErr').textContent="You're already in this group."; return; }
+  try{
+    await updateDoc(doc(db,'groups',code),{members:arrayUnion(currentUser.id)});
+  }catch(err){
+    $('joinErr').textContent='Could not join this group.'; return;
+  }
+  closeJoinModal();
+  showPage('groupDetail',code);
+});
+
+// ══════════════════════════════════
+//  NOTIFICATIONS
+// ══════════════════════════════════
+function getNotifs(){
+  const td=today(), now=new Date(), notifs=[];
+  getAllMyTasks().filter(t=>!t.completed).forEach(t=>{
+    if(!t.due) return;
+    if(t.due<td) notifs.push({type:'overdue',task:t,msg:'Overdue'});
+    else if(t.due===td) notifs.push({type:'today',task:t,msg:'Due today'});
+    else { const h=(new Date(t.due+'T23:59:00')-now)/3600000; if(h<=24) notifs.push({type:'soon',task:t,msg:'Due tomorrow'}); }
+  });
+  return notifs;
+}
+
+function renderNotifPanel(){
+  const notifs=getNotifs();
+  const badge=$('notifBadge'), list=$('notifList');
+  badge.style.display=notifs.length?'flex':'none';
+  if(notifs.length) badge.textContent=notifs.length;
+  if(!notifs.length){ list.innerHTML='<div class="notif-empty">All caught up!</div>'; return; }
+  list.innerHTML=notifs.map(n=>`
+    <div class="notif-item ${n.type}">
+      <div class="notif-dot"></div>
+      <div><div class="notif-task-title">${esc(n.task.title)}</div><div class="notif-msg">${n.msg}</div></div>
+    </div>`).join('');
+}
+
+function initNotifications(){
+  const bell=$('notifBell'), wrap=$('notifWrap');
+  bell.addEventListener('click',e=>{
+    e.stopPropagation();
+    wrap.classList.toggle('open');
+    if(wrap.classList.contains('open')) renderNotifPanel();
+  });
+  document.addEventListener('click',e=>{ if(!e.target.closest('.notif-wrap')) wrap.classList.remove('open'); });
+  $('notifClear').addEventListener('click',()=>{ wrap.classList.remove('open'); });
+
+  // Toasts on load
+  const labels={overdue:'Overdue',today:'Due Today',soon:'Due Tomorrow'};
+  const icons={overdue:ICONS.alertTriangle,today:ICONS.clock,soon:ICONS.calendar};
+  getNotifs().slice(0,3).forEach((n,i)=>{
+    setTimeout(()=>showToast(n.type,icons[n.type],labels[n.type],n.task.title), 800+i*350);
+  });
+}
+
+function showToast(type,icon,label,title){
+  const c=$('toastContainer');
+  const t=document.createElement('div');
+  t.className='toast';
+  t.innerHTML=`<div class="toast-dot ${type}"></div><div class="toast-body"><div class="toast-label"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${icon}</svg>${label}</div><div class="toast-title">${esc(title)}</div></div><button class="toast-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>`;
+  c.appendChild(t);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>t.classList.add('show')));
+  const dismiss=()=>{ t.classList.replace('show','hide'); setTimeout(()=>t.remove(),300); };
+  t.querySelector('.toast-close').addEventListener('click',dismiss);
+  setTimeout(dismiss,5000);
+}
+
+// ══════════════════════════════════
+//  BOOT
+// ══════════════════════════════════
+//  CUSTOM DATE PICKER
+// ══════════════════════════════════
+let calViewDate=new Date(), calSelectedDate='', calOpen=false;
+
+function fmtDisplay(iso){
+  if(!iso)return 'No due date';
+  const [y,m,d]=iso.split('-').map(Number);
+  return new Date(y,m-1,d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+}
+
+function setDueDate(iso){
+  calSelectedDate=iso||'';
+  $('fDue').value=calSelectedDate;
+  const lbl=$('dueDateLabel');
+  lbl.textContent=fmtDisplay(calSelectedDate);
+  lbl.style.color=calSelectedDate?'var(--text)':'var(--text-faint)';
+}
+
+function renderCalPicker(){
+  const y=calViewDate.getFullYear(), m=calViewDate.getMonth();
+  $('calTitle').textContent=MONTHS[m]+' '+y;
+  const wds=$('calWeekdays');
+  wds.innerHTML=['Mo','Tu','We','Th','Fr','Sa','Su'].map(d=>`<div class="cal-weekday">${d}</div>`).join('');
+  let off=new Date(y,m,1).getDay()-1; if(off<0)off=6;
+  const dim=new Date(y,m+1,0).getDate();
+  const prev=new Date(y,m,0).getDate();
+  const td=today();
+  let cells=[];
+  for(let i=off;i>0;i--) cells.push({d:prev-i+1,muted:true});
+  for(let d=1;d<=dim;d++) cells.push({d,iso:toISO(y,m,d)});
+  while(cells.length%7) cells.push({d:cells.length-off-dim+1,muted:true});
+  $('calGrid').innerHTML=cells.map(c=>{
+    if(c.muted) return `<button class="cal-day muted" disabled>${c.d}</button>`;
+    const cls=['cal-day',c.iso===td?'today':'',c.iso===calSelectedDate?'selected':''].filter(Boolean).join(' ');
+    return `<button class="cal-day ${cls}" data-iso="${c.iso}">${c.d}</button>`;
+  }).join('');
+}
+
+function openCalPicker(){
+  calViewDate=calSelectedDate?new Date(calSelectedDate+'T00:00:00'):new Date();
+  renderCalPicker();
+  const r=$('dueDateTrigger').getBoundingClientRect();
+  const panel=$('calPanel');
+  panel.style.display='block';
+  const ph=panel.offsetHeight||300;
+  const spaceBelow=window.innerHeight-r.bottom;
+  panel.style.top=(spaceBelow>ph+10?r.bottom+6:r.top-ph-6)+'px';
+  let left=r.left;
+  if(left+280>window.innerWidth-12) left=window.innerWidth-292;
+  panel.style.left=Math.max(left,12)+'px';
+  calOpen=true;
+}
+
+function closeCalPicker(){ $('calPanel').style.display='none'; calOpen=false; }
+
+$('dueDateTrigger').addEventListener('click',e=>{ e.stopPropagation(); calOpen?closeCalPicker():openCalPicker(); });
+$('calGrid').addEventListener('click',e=>{ const b=e.target.closest('.cal-day:not(.muted)'); if(!b)return; setDueDate(b.dataset.iso); renderCalPicker(); closeCalPicker(); });
+$('calPrev').addEventListener('click',()=>{ calViewDate.setMonth(calViewDate.getMonth()-1); renderCalPicker(); });
+$('calNext').addEventListener('click',()=>{ calViewDate.setMonth(calViewDate.getMonth()+1); renderCalPicker(); });
+$('calClear').addEventListener('click',()=>{ setDueDate(''); closeCalPicker(); });
+$('calToday').addEventListener('click',()=>{ setDueDate(today()); calViewDate=new Date(); renderCalPicker(); closeCalPicker(); });
+document.addEventListener('click',e=>{ if(calOpen&&!$('dueDateWrap').contains(e.target)&&!$('calPanel').contains(e.target)) closeCalPicker(); });
+window.addEventListener('resize',()=>{ if(calOpen) openCalPicker(); });
+
+// Patch openTaskModal to use setDueDate
+const _origOpen=openTaskModal;
+// (already defined inline — patch via wrapper)
+
+// ══════════════════════════════════
+//  PROFILE MODAL
+// ══════════════════════════════════
+const AVATAR_COLORS=[
+  'linear-gradient(135deg,#FF6B4A,#F5B942)',
+  'linear-gradient(135deg,#2DD4BF,#9B8CFF)',
+  'linear-gradient(135deg,#F472B6,#9B8CFF)',
+  'linear-gradient(135deg,#34D399,#2DD4BF)',
+  'linear-gradient(135deg,#60A5FA,#9B8CFF)',
+  'linear-gradient(135deg,#F59E0B,#EF4444)',
+];
+
+function applyAvatarPhoto(photoData){
+  const img=$('profileAvatarImg'), init=$('profileAvatarInitial');
+  if(photoData){ img.src=photoData; img.style.display='block'; init.style.display='none'; }
+  else { img.style.display='none'; init.style.display=''; }
+}
+
+function updateSidebarUser(){
+  if(!currentUser) return;
+  const name=currentUser.displayName||currentUser.username;
+  const color=currentUser.avatarColor||AVATAR_COLORS[0];
+  // Sidebar avatar
+  if(currentUser.photoURL){
+    $('userAvatar').style.backgroundImage=`url(${currentUser.photoURL})`;
+    $('userAvatar').style.backgroundSize='cover';
+    $('userAvatar').textContent='';
+  } else {
+    $('userAvatar').style.backgroundImage='';
+    $('userAvatar').style.background=color;
+    $('userAvatar').textContent=name[0].toUpperCase();
+  }
+  $('userName').textContent=name;
+  $('userEmail').textContent=currentUser.bio?currentUser.bio.slice(0,40)+(currentUser.bio.length>40?'…':''):currentUser.email;
+}
+
+function openProfileModal(){
+  const name=currentUser.displayName||currentUser.username;
+  const color=currentUser.avatarColor||AVATAR_COLORS[0];
+
+  $('profileAvatarInitial').textContent=name[0].toUpperCase();
+  $('profileAvatarBig').style.background=color;
+  applyAvatarPhoto(currentUser.photoURL||null);
+  $('profileDisplayName').textContent=name;
+  $('profileDisplayEmail').textContent=currentUser.email;
+  $('pName').value=name;
+  $('pBio').value=currentUser.bio||'';
+  $('pOldPw').value=''; $('pNewPw').value=''; $('pConfirmPw').value='';
+  $('pPwMsg').textContent='';
+  $('pwSection').style.display='none';
+  $('togglePwBtn').style.color='';
+  $('togglePwBtn').style.borderColor='';
+
+  // Color picker (shown when no photo)
+  $('profileColorPicker').innerHTML=AVATAR_COLORS.map(c=>
+    `<div data-color="${c}" style="width:20px;height:20px;border-radius:50%;background:${c};cursor:pointer;border:2px solid ${c===color?'var(--text)':'transparent'};transition:border .15s;flex-shrink:0;"></div>`
+  ).join('');
+  $('profileColorPicker').style.display=currentUser.photoURL?'none':'flex';
+  $('profileColorPicker').querySelectorAll('div').forEach(swatch=>{
+    swatch.addEventListener('click',()=>{
+      const c=swatch.dataset.color;
+      $('profileAvatarBig').style.background=c;
+      $('profileColorPicker').querySelectorAll('div').forEach(s=>s.style.borderColor=s.dataset.color===c?'var(--text)':'transparent');
+    });
+  });
+
+  $('pName').addEventListener('input',()=>{
+    const v=$('pName').value.trim()||'?';
+    $('profileAvatarInitial').textContent=v[0].toUpperCase();
+    $('profileDisplayName').textContent=v;
+  });
+
+  $('profileOverlay').classList.add('open');
+  setTimeout(()=>$('pName').focus(),50);
+}
+function closeProfileModal(){ $('profileOverlay').classList.remove('open'); }
+
+// Photo upload
+function resizeImageToDataURL(file, maxDim, quality){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=e=>{
+      const img=new Image();
+      img.onload=()=>{
+        let {width,height}=img;
+        if(width>height){ if(width>maxDim){ height=Math.round(height*maxDim/width); width=maxDim; } }
+        else if(height>maxDim){ width=Math.round(width*maxDim/height); height=maxDim; }
+        const canvas=document.createElement('canvas');
+        canvas.width=width; canvas.height=height;
+        canvas.getContext('2d').drawImage(img,0,0,width,height);
+        resolve(canvas.toDataURL('image/jpeg',quality));
+      };
+      img.onerror=reject;
+      img.src=e.target.result;
+    };
+    reader.onerror=reject;
+    reader.readAsDataURL(file);
+  });
+}
+$('uploadPhotoBtn').addEventListener('click',()=>$('photoInput').click());
+$('profileAvatarBig').addEventListener('click',()=>$('photoInput').click());
+$('photoInput').addEventListener('change',async ()=>{
+  const file=$('photoInput').files[0]; if(!file) return;
+  const dataUrl=await resizeImageToDataURL(file,200,0.82);
+  applyAvatarPhoto(dataUrl);
+  $('profileColorPicker').style.display='none';
+});
+
+$('togglePwBtn').addEventListener('click',()=>{
+  const sec=$('pwSection');
+  const open=sec.style.display!=='none';
+  sec.style.display=open?'none':'block';
+  $('togglePwBtn').style.color=open?'':'var(--accent)';
+  $('togglePwBtn').style.borderColor=open?'':'var(--accent)';
+  if(!open) setTimeout(()=>$('pOldPw').focus(),50);
+});
+
+$('userCard').addEventListener('click', e=>{ if(!e.target.closest('.user-logout')) openProfileModal(); });
+$('profileCancel').addEventListener('click', closeProfileModal);
+$('profileOverlay').addEventListener('click', e=>{ if(e.target===$('profileOverlay')) closeProfileModal(); });
+
+$('profileSave').addEventListener('click',async ()=>{
+  const displayName=$('pName').value.trim()||currentUser.username;
+  const avatarColor=$('profileAvatarBig').style.background;
+  const bio=$('pBio').value.trim();
+  const photoURL=$('profileAvatarImg').src&&$('profileAvatarImg').style.display!=='none'?$('profileAvatarImg').src:null;
+
+  // Password change (only if user filled in something)
+  const oldPw=$('pOldPw').value;
+  const newPw=$('pNewPw').value;
+  const confirmPw=$('pConfirmPw').value;
+  if(oldPw||newPw||confirmPw){
+    if(!oldPw){ $('pPwMsg').style.color='var(--coral)'; $('pPwMsg').textContent='Please enter your current password.'; return; }
+    if(!newPw){ $('pPwMsg').style.color='var(--coral)'; $('pPwMsg').textContent='Please enter a new password.'; return; }
+    if(newPw.length<6){ $('pPwMsg').style.color='var(--coral)'; $('pPwMsg').textContent='New password must be at least 6 characters.'; return; }
+    if(newPw!==confirmPw){ $('pPwMsg').style.color='var(--coral)'; $('pPwMsg').textContent='Passwords do not match.'; return; }
+    try{
+      const cred=EmailAuthProvider.credential(currentUser.username.toLowerCase()+SYNTHETIC_DOMAIN, oldPw);
+      await reauthenticateWithCredential(auth.currentUser, cred);
+      await updatePassword(auth.currentUser, newPw);
+      $('pPwMsg').style.color='var(--teal)'; $('pPwMsg').textContent='✓ Password updated successfully.';
+    }catch(err){
+      $('pPwMsg').style.color='var(--coral)';
+      $('pPwMsg').textContent = (err.code==='auth/wrong-password'||err.code==='auth/invalid-credential') ? 'Current password is incorrect.' : (err.message||'Failed to update password.');
+      return;
+    }
+  }
+
+  await setDoc(doc(db,'users',currentUser.id),{displayName,avatarColor,bio,photoURL},{merge:true});
+  Object.assign(currentUser,{displayName,avatarColor,bio,photoURL});
+  userCache.set(currentUser.id,currentUser);
+  updateSidebarUser();
+  if(!oldPw&&!newPw&&!confirmPw) closeProfileModal();
+});
+
+initTheme();
+})();

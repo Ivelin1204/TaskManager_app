@@ -4,6 +4,7 @@ A multi-user task manager with groups, group chat and a calendar view, built wit
 
 ## Features
 - Register / login (Firebase Authentication)
+- Overview home page: greeting, stats, tasks needing attention, upcoming week, groups
 - Personal tasks: create, edit, delete, complete, rich-text descriptions
 - Search, filter (category / priority / status) and sort
 - List, grid and calendar views

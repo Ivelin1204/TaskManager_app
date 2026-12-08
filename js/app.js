@@ -101,7 +101,7 @@ let sortMode = 'date';
 let filterCat = 'all', filterPrio = 'all', filterStatus = 'all';
 let viewMode = 'list';
 let searchQ = '';
-let currentPage = 'myTasks';
+let currentPage = 'overview';
 let currentGroup = null;
 const openComments = new Set();
 let groupSearchQ = '';
@@ -152,6 +152,7 @@ function subscribeGroups(uid){
     reconcileGroupTaskListeners();
     renderGroupsSidebar();
     if(currentPage==='groups') renderGroupsPage();
+    if(currentPage==='overview') renderOverview();
     if(currentPage==='groupDetail' && currentGroup){
       const updated = myGroups.find(g=>g.id===currentGroup.id);
       if(updated){ currentGroup=updated; renderGroupDetail(); } else { showPage('groups'); }
@@ -264,7 +265,7 @@ onAuthStateChanged(auth, async (fbUser)=>{
   subscribeGroups(fbUser.uid);
   initNotifications();
   updateSidebarUser();
-  showPage('myTasks');
+  showPage('overview');
 });
 
 // ══════════════════════════════════
@@ -280,7 +281,12 @@ function showPage(page, groupId){
   document.querySelectorAll('.group-nav-item').forEach(n=>n.classList.remove('active'));
   $('fab').style.display='flex';
 
-  if(page==='myTasks'){
+  if(page==='overview'){
+    $('pageOverview').classList.add('active');
+    $('navOverview').classList.add('active');
+    $('topbarTitle').textContent='Overview';
+    renderOverview();
+  } else if(page==='myTasks'){
     $('pageMyTasks').classList.add('active');
     $('navMyTasks').classList.add('active');
     $('topbarTitle').textContent='My Tasks';
@@ -305,6 +311,7 @@ function showPage(page, groupId){
   closeSidebar();
 }
 
+$('navOverview').addEventListener('click',()=>showPage('overview'));
 $('navMyTasks').addEventListener('click',()=>showPage('myTasks'));
 $('navGroups').addEventListener('click',()=>showPage('groups'));
 $('backToGroups').addEventListener('click',()=>showPage('groups'));
@@ -447,7 +454,50 @@ function renderAll(){
   if(viewMode==='calendar') renderCalView();
   else renderTaskList();
   renderNotifPanel();
+  if(currentPage==='overview') renderOverview();
 }
+
+function renderOverview(){
+  if(!currentUser) return;
+  const all=getAllMyTasks();
+  const total=all.length, done=all.filter(t=>t.completed).length;
+  const overdue=all.filter(isOverdue), pending=total-done;
+  const prog=total?Math.round(done/total*100):0;
+  const td=today();
+  const h=new Date().getHours();
+  const hello=h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+  $('ovGreeting').textContent=`${hello}, ${currentUser.displayName||currentUser.username}`;
+  const dueToday=all.filter(t=>!t.completed&&t.due===td).length;
+  $('ovSub').textContent=pending
+    ? `You have ${pending} pending task${pending!==1?'s':''}${dueToday?`, ${dueToday} due today`:''}${overdue.length?` and ${overdue.length} overdue`:''}.`
+    : (total?'All caught up — nothing pending.':'No tasks yet. Create your first one from My Tasks.');
+  const card=(cls,num,label,sub)=>`<div class="ov-stat ${cls}"><div class="ov-num">${num}</div><div class="ov-label">${label}</div>${sub||''}</div>`;
+  $('ovStats').innerHTML=
+    card('t-coral',total,'Total tasks')+
+    card('t-teal',done,'Completed')+
+    card('t-amber',pending,'Pending')+
+    card('t-red',overdue.length,'Overdue')+
+    card('t-violet',prog+'%','Progress',`<div class="ov-bar"><i style="width:${prog}%"></i></div>`);
+  const row=t=>`<div class="ov-row" data-goto="${t._groupId?'group:'+t._groupId:'myTasks'}">
+      <span class="ov-dot p${t.priority?t.priority[0]:'m'}"></span>
+      <span class="ov-title">${esc(t.title)}</span>
+      <span class="ov-date${isOverdue(t)?' od':''}">${formatDate(t.due)}</span></div>`;
+  const byDue=(a,b)=>(a.due||'9').localeCompare(b.due||'9')||(pRank[a.priority]??1)-(pRank[b.priority]??1);
+  const attn=all.filter(t=>!t.completed&&t.due&&t.due<=td).sort(byDue).slice(0,6);
+  $('ovAttention').innerHTML=attn.length?attn.map(row).join(''):'<div class="ov-empty">Nothing overdue or due today.</div>';
+  const end=new Date(Date.now()+7*864e5).toISOString().slice(0,10);
+  const up=all.filter(t=>!t.completed&&t.due&&t.due>td&&t.due<=end).sort(byDue).slice(0,6);
+  $('ovUpcoming').innerHTML=up.length?up.map(row).join(''):'<div class="ov-empty">No tasks due in the next 7 days.</div>';
+  $('ovGroups').innerHTML=myGroups.length?`<div class="ov-groups">`+myGroups.map(g=>{
+    const gt=getGroupTasks(g.id), gd=gt.filter(t=>t.completed).length;
+    return `<div class="ov-group" data-goto="group:${g.id}"><b>${esc(g.name)}</b><span>${gt.length} task${gt.length!==1?'s':''} · ${gd} done · ${(g.members||[]).length} member${(g.members||[]).length!==1?'s':''}</span></div>`;
+  }).join('')+`</div>`:'<div class="ov-empty">You are not in any group yet.</div>';
+}
+$('pageOverview').addEventListener('click',e=>{
+  const el=e.target.closest('[data-goto]'); if(!el) return;
+  const g=el.dataset.goto;
+  if(g.startsWith('group:')) showPage('groupDetail',g.slice(6)); else showPage(g);
+});
 
 // Task list interactions
 $('taskList').addEventListener('click', async e=>{

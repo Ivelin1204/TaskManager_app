@@ -81,7 +81,11 @@
       </div>
       <nav class="sidebar-nav">
         <div class="nav-section-label">Menu</div>
-        <button class="nav-item active" id="navMyTasks" data-page="myTasks">
+        <button class="nav-item active" id="navOverview" data-page="overview">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          Overview
+        </button>
+        <button class="nav-item" id="navMyTasks" data-page="myTasks">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
           My Tasks
           <span class="badge" id="myTasksBadge" style="display:none">0</span>
@@ -123,7 +127,18 @@
       </div>
 
       <!-- PAGE: MY TASKS -->
-      <div class="page active" id="pageMyTasks">
+      <div class="page active" id="pageOverview">
+        <div class="ov-hello"><h1 id="ovGreeting">Hello</h1><p id="ovSub"></p></div>
+        <div class="ov-stats" id="ovStats"></div>
+        <div class="ov-grid">
+          <section class="ov-card"><h3>Needs attention</h3><div id="ovAttention"></div></section>
+          <section class="ov-card"><h3>Coming up · next 7 days</h3><div id="ovUpcoming"></div></section>
+          <section class="ov-card ov-wide"><h3>My groups</h3><div id="ovGroups"></div></section>
+        </div>
+      </div>
+
+      <!-- PAGE: MY TASKS -->
+      <div class="page" id="pageMyTasks">
         <div class="stats-row" id="statsRow">
           <div class="stat-card s-total"><div class="stat-num" id="sTotal">0</div><div class="stat-label">Total Tasks</div><div class="stat-bar"><i id="bTotal" style="width:100%;background:var(--coral)"></i></div></div>
           <div class="stat-card s-done"><div class="stat-num" id="sDone">0</div><div class="stat-label">Completed</div><div class="stat-bar"><i id="bDone" style="width:0%"></i></div></div>

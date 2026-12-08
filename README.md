@@ -10,6 +10,7 @@ A multi-user task manager with groups, group chat and a calendar view, built wit
 - List, grid and calendar views
 - Groups: invite members, assign tasks (to a member or all), group chat
 - Dashboard stats, due / overdue notifications
+- English and Bulgarian interface (switch in the sidebar or on the login screen)
 - Light / dark theme, responsive (desktop, tablet, mobile)
 - User profile with avatar and bio
 
@@ -17,7 +18,8 @@ A multi-user task manager with groups, group chat and a calendar view, built wit
 ```
 index.html          # markup
 css/style.css       # styles
-js/app.js           # application logic (ES module, Firebase)
+js/app.js            # application logic (ES module, Firebase)
+js/i18n.js           # English/Bulgarian translations
 docs/firestore-rules.md  # Firestore security rules to paste in the Firebase console
 ```
 

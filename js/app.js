@@ -22,6 +22,13 @@ const auth = getAuth(fbApp);
 const db = getFirestore(fbApp);
 
 (()=>{
+document.addEventListener('langchange',()=>{
+  if(!currentUser) return;
+  renderAll();
+  if(currentPage==='groups') renderGroupsPage();
+  if(currentPage==='groupDetail'&&currentGroup){ renderGroupDetail(); }
+});
+
 // ══════════════════════════════════
 //  UTILS
 // ══════════════════════════════════
@@ -45,7 +52,7 @@ const formatDate = iso => {
   const d=new Date(iso+'T00:00:00'), t=new Date(); t.setHours(0,0,0,0);
   const diff=Math.round((d-t)/86400000);
   if(diff===0) return 'Today'; if(diff===1) return 'Tomorrow'; if(diff===-1) return 'Yesterday';
-  return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:d.getFullYear()!==t.getFullYear()?'numeric':undefined});
+  return d.toLocaleDateString(LOC(),{month:'short',day:'numeric',year:d.getFullYear()!==t.getFullYear()?'numeric':undefined});
 };
 const isOverdue = t => !t.completed && t.due && t.due < today();
 const pRank = {high:0,medium:1,low:2};
@@ -796,7 +803,7 @@ function renderGroupsPage(){
     btn.addEventListener('click', async e=>{
       e.stopPropagation();
       const gid=btn.dataset.gid;
-      if(!confirm(`Delete group "${myGroups.find(g=>g.id===gid)?.name}"? This cannot be undone.`)) return;
+      if(!confirm(t(`Delete group "${myGroups.find(g=>g.id===gid)?.name}"? This cannot be undone.`))) return;
       const [taskDocs,chatDocs]=await Promise.all([getDocs(collection(db,'groups',gid,'tasks')),getDocs(collection(db,'groups',gid,'chat'))]);
       const batch=writeBatch(db);
       taskDocs.forEach(d=>batch.delete(d.ref));
@@ -811,7 +818,7 @@ function renderGroupsPage(){
     btn.addEventListener('click', async e=>{
       e.stopPropagation();
       const gid=btn.dataset.gid;
-      if(!confirm(`Leave group "${myGroups.find(g=>g.id===gid)?.name}"?`)) return;
+      if(!confirm(t(`Leave group "${myGroups.find(g=>g.id===gid)?.name}"?`))) return;
       await updateDoc(doc(db,'groups',gid),{members:arrayRemove(currentUser.id)});
     });
   });
@@ -840,7 +847,7 @@ async function renderGroupDetail(){
   </button>`;
   if(isOwner) $('openInviteBtn').addEventListener('click',openInviteModal);
   $('copyCodeBtn').addEventListener('click',async ()=>{
-    try{ await navigator.clipboard.writeText(currentGroup.id); showToast('soon',ICONS.copy,'Copied',`Group code copied — share it so others can join`); }
+    try{ await navigator.clipboard.writeText(currentGroup.id); showToast('soon',ICONS.copy,t('Copied'),t('Group code copied — share it so others can join')); }
     catch(err){ prompt('Copy this group code:', currentGroup.id); }
   });
   $('chatMembersLabel').textContent=(currentGroup.members?.length||0)+' member'+(currentGroup.members?.length!==1?'s':'');
@@ -899,7 +906,7 @@ async function renderGroupTasks(){
 function commentsHTML(t){
   const list=t.comments||[];
   const open=openComments.has(t.id);
-  const items=list.map(c=>`<div class="cmt"><div class="cmt-head"><b>${esc(c.username||'User')}</b><span>${new Date(c.createdAt).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</span></div><div class="cmt-text">${esc(c.text)}</div></div>`).join('');
+  const items=list.map(c=>`<div class="cmt"><div class="cmt-head"><b>${esc(c.username||'User')}</b><span>${new Date(c.createdAt).toLocaleString(LOC(),{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</span></div><div class="cmt-text">${esc(c.text)}</div></div>`).join('');
   return `<div class="cmt-wrap${open?' open':''}">
     <button class="cmt-toggle" data-action="gcomments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Comments${list.length?` (${list.length})`:''}</button>
     <div class="cmt-panel">${items}
@@ -966,7 +973,7 @@ async function renderGroupChat(){
     const isMine=m.userId===currentUser.id;
     const u=senderMap.get(m.userId);
     const name=u?u.username:'Unknown';
-    const time=new Date(m.createdAt).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+    const time=new Date(m.createdAt).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'});
     return `<div class="chat-msg ${isMine?'mine':'theirs'}">
       ${!isMine?`<div style="font-size:10.5px;color:var(--text-faint);margin-bottom:3px;font-family:'Manrope',sans-serif;font-weight:700">${esc(name)}</div>`:''}
       <div class="bubble">${esc(m.text)}</div>
@@ -1042,7 +1049,7 @@ $('inviteSave').addEventListener('click',async ()=>{
   await updateDoc(doc(db,'groups',currentGroup.id),{members:arrayUnion(targetUid)});
   closeInviteModal();
   const target=await getUserDoc(targetUid);
-  showToast('soon',ICONS.checkCircle,'Invited',`${target.username} added to ${currentGroup.name}`);
+  showToast('soon',ICONS.checkCircle,t('Invited'),t(`${target.username} added to ${currentGroup.name}`));
 });
 
 // ── JOIN GROUP MODAL ──
@@ -1133,7 +1140,7 @@ let calViewDate=new Date(), calSelectedDate='', calOpen=false;
 function fmtDisplay(iso){
   if(!iso)return 'No due date';
   const [y,m,d]=iso.split('-').map(Number);
-  return new Date(y,m-1,d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  return new Date(y,m-1,d).toLocaleDateString(LOC(),{month:'short',day:'numeric',year:'numeric'});
 }
 
 function setDueDate(iso){

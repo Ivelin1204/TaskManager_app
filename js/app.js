@@ -103,6 +103,7 @@ let viewMode = 'list';
 let searchQ = '';
 let currentPage = 'myTasks';
 let currentGroup = null;
+const openComments = new Set();
 let groupSearchQ = '';
 
 // ══════════════════════════════════
@@ -460,6 +461,11 @@ $('taskList').addEventListener('click', async e=>{
     if(task._groupId) await updateDoc(doc(db,'groups',task._groupId,'tasks',id),{completed:!task.completed});
     else await updateDoc(doc(db,'users',currentUser.id,'tasks',id),{completed:!task.completed});
   }
+  else if(action==='gcomments'){
+    const wrap=btn.closest('.cmt-wrap'); wrap.classList.toggle('open');
+    if(wrap.classList.contains('open')){ openComments.add(id); wrap.querySelector('.cmt-input').focus(); } else openComments.delete(id);
+  }
+  else if(action==='gcomment-send') postComment(card);
   else if(action==='more'){
     const wrap=btn.closest('.task-actions-wrap');
     const isOpen=wrap.classList.contains('open');
@@ -811,6 +817,9 @@ async function renderGroupTasks(){
   const assigneeIds=[...new Set(gt.map(t=>t.assignedTo).filter(a=>a&&a!=='all'))];
   const assigneeDocs=await Promise.all(assigneeIds.map(getUserDoc));
   const assigneeMap=new Map(assigneeDocs.map(u=>[u.id,u]));
+  const drafts={};
+  container.querySelectorAll('.cmt-input').forEach(inp=>{ if(inp.value) drafts[inp.dataset.tid]=inp.value; });
+  const hadFocus=document.activeElement?.classList?.contains('cmt-input')?document.activeElement.dataset.tid:null;
   container.innerHTML=gt.map((t,i)=>{
     const assignedUser=t.assignedTo==='all'?{username:'All Members',isAll:true}:t.assignedTo?assigneeMap.get(t.assignedTo):null;
     return `<div class="task-card${t.completed?' completed':''}${isOverdue(t)?' overdue':''}" data-id="${t.id}" data-group="1" style="transition-delay:${Math.min(i*40,400)}ms">
@@ -825,6 +834,7 @@ async function renderGroupTasks(){
           ${assignedUser?`<span class="chip assigned" style="${assignedUser.isAll?'background:var(--teal-dim);color:#A8F0E5;border-color:var(--teal-dim)':''}">
             ${assignedUser.isAll?'★':''} ${esc(assignedUser.username)}</span>`:''}
         </div>
+        ${commentsHTML(t)}
       </div>
       <div class="task-actions-wrap">
         <button class="more-btn" data-action="more"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
@@ -837,8 +847,32 @@ async function renderGroupTasks(){
       </div>
     </div>`;
   }).join('');
+  container.querySelectorAll('.cmt-input').forEach(inp=>{ if(drafts[inp.dataset.tid]) inp.value=drafts[inp.dataset.tid]; if(hadFocus===inp.dataset.tid) inp.focus(); });
   requestAnimationFrame(()=>requestAnimationFrame(()=>container.querySelectorAll('.task-card').forEach(c=>c.classList.add('in'))));
 }
+
+function commentsHTML(t){
+  const list=t.comments||[];
+  const open=openComments.has(t.id);
+  const items=list.map(c=>`<div class="cmt"><div class="cmt-head"><b>${esc(c.username||'User')}</b><span>${new Date(c.createdAt).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</span></div><div class="cmt-text">${esc(c.text)}</div></div>`).join('');
+  return `<div class="cmt-wrap${open?' open':''}">
+    <button class="cmt-toggle" data-action="gcomments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Comments${list.length?` (${list.length})`:''}</button>
+    <div class="cmt-panel">${items}
+      <div class="cmt-form"><input class="cmt-input" data-tid="${t.id}" maxlength="500" placeholder="Write a comment..."><button class="cmt-send" data-action="gcomment-send">Post</button></div>
+    </div></div>`;
+}
+
+async function postComment(card){
+  const id=card.dataset.id;
+  const inp=card.querySelector('.cmt-input');
+  const text=inp.value.trim();
+  if(!text||!currentGroup) return;
+  inp.value='';
+  await updateDoc(doc(db,'groups',currentGroup.id,'tasks',id),{comments:arrayUnion({userId:currentUser.id,username:currentUser.username,text,createdAt:Date.now()})});
+}
+$('groupTaskList').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.classList.contains('cmt-input')){ e.preventDefault(); postComment(e.target.closest('.task-card')); }
+});
 
 $('groupTaskList').addEventListener('click',async e=>{
   const btn=e.target.closest('[data-action]'); if(!btn||!currentGroup) return;

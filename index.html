@@ -20,25 +20,31 @@
 (function(){
   var sp=document.getElementById('splash'), logo=document.getElementById('spLogo');
   if(!sp||!logo) return;
+  var mark=logo.querySelector('.sp-mark'), text=logo.querySelector('.sp-text');
   var done=function(){ if(sp.parentNode) sp.parentNode.removeChild(sp); };
-  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches||!logo.animate){ done(); return; }
-  logo.animate([{opacity:0,transform:'scale(.8)'},{opacity:1,transform:'scale(1)'}],{duration:650,easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'});
-  setTimeout(function(){
-    var r=logo.getBoundingClientRect(), t;
-    var b=document.querySelector('.sidebar-brand');
-    var br=b&&b.getBoundingClientRect();
-    t=(br&&br.width>0)?br:{left:18,top:18,height:36};
-    var sc=t.height/r.height;
+  if((window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)||!logo.animate){ done(); return; }
+  var start=Date.now(), flown=false;
+  logo.animate([{opacity:0,transform:'scale(.85)'},{opacity:1,transform:'scale(1)'}],{duration:700,easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'});
+  function fly(){
+    if(flown) return; flown=true;
+    var r=mark.getBoundingClientRect();
+    var tm=document.querySelector('.sidebar-brand .mark'), t=tm&&tm.getBoundingClientRect();
+    if(!(t&&t.width>0)){ tm=document.querySelector('.auth-logo .mark'); t=tm&&tm.getBoundingClientRect(); }
+    if(!(t&&t.width>0)) t={left:18,top:18,width:36};
+    var sc=t.width/r.width, dur=1000, ease='cubic-bezier(.65,0,.25,1)';
+    text.animate([{opacity:1},{opacity:0}],{duration:350,easing:'ease',fill:'forwards'});
+    mark.style.transformOrigin='0 0'; mark.style.boxShadow='none';
     sp.style.pointerEvents='none';
-    sp.animate([{backgroundColor:getComputedStyle(sp).backgroundColor},{backgroundColor:'rgba(0,0,0,0)'}],{duration:700,easing:'ease',fill:'forwards'});
-    var a=logo.animate([
-      {transformOrigin:'0 0',transform:'translate(0,0) scale(1)',opacity:1},
-      {transformOrigin:'0 0',transform:'translate('+(t.left-r.left)+'px,'+(t.top-r.top)+'px) scale('+sc+')',opacity:1,offset:.85},
-      {transformOrigin:'0 0',transform:'translate('+(t.left-r.left)+'px,'+(t.top-r.top)+'px) scale('+sc+')',opacity:0}
-    ],{duration:850,easing:'cubic-bezier(.65,0,.35,1)',fill:'forwards'});
+    sp.animate([{opacity:1},{opacity:1,offset:.45},{opacity:0}],{duration:dur,easing:'ease',fill:'forwards'});
+    var a=mark.animate([{transform:'translate(0,0) scale(1)'},{transform:'translate('+(t.left-r.left)+'px,'+(t.top-r.top)+'px) scale('+sc+')'}],{duration:dur,easing:ease,fill:'forwards'});
     a.onfinish=done;
-  },1350);
-  setTimeout(done,4000);
+  }
+  setTimeout(function wait(){
+    var as=document.getElementById('authScreen');
+    var ready=!!as&&as.style.display!=='';
+    var el=Date.now()-start;
+    if((ready&&el>1500)||el>4000) fly(); else setTimeout(wait,100);
+  },100);
 })();
 </script>
 <div class="toast-container" id="toastContainer"></div>

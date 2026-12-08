@@ -21,30 +21,38 @@
   var sp=document.getElementById('splash'), logo=document.getElementById('spLogo');
   if(!sp||!logo) return;
   var mark=logo.querySelector('.sp-mark'), text=logo.querySelector('.sp-text');
-  var done=function(){ if(sp.parentNode) sp.parentNode.removeChild(sp); };
-  if((window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)||!logo.animate){ done(); return; }
+  var body=document.body;
+  var finish=function(){ body.classList.add('intro-land'); if(sp.parentNode) sp.parentNode.removeChild(sp);
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ body.classList.remove('intro'); body.classList.remove('intro-land'); }); }); };
+  if((window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)||!logo.animate){ sp.parentNode.removeChild(sp); return; }
+  body.classList.add('intro');
   var start=Date.now(), flown=false;
-  logo.animate([{opacity:0,transform:'scale(.85)'},{opacity:1,transform:'scale(1)'}],{duration:700,easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'});
+  logo.animate([{opacity:0,transform:'scale(.88)'},{opacity:1,transform:'scale(1)'}],{duration:900,easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'});
   function fly(){
     if(flown) return; flown=true;
     var r=mark.getBoundingClientRect();
     var tm=document.querySelector('.sidebar-brand .mark'), t=tm&&tm.getBoundingClientRect();
-    if(!(t&&t.width>0)){ tm=document.querySelector('.auth-logo .mark'); t=tm&&tm.getBoundingClientRect(); }
-    if(!(t&&t.width>0)) t={left:18,top:18,width:36};
-    var sc=t.width/r.width, dur=1000, ease='cubic-bezier(.65,0,.25,1)';
-    text.animate([{opacity:1},{opacity:0}],{duration:350,easing:'ease',fill:'forwards'});
-    mark.style.transformOrigin='0 0'; mark.style.boxShadow='none';
+    if(!(t&&t.width>0&&t.left>=0)){ tm=document.querySelector('.auth-logo .mark'); t=tm&&tm.getBoundingClientRect(); }
+    var real=!!(t&&t.width>0&&t.left>=0);
+    if(!real) t={left:18,top:18,width:36};
+    var sc=t.width/r.width, dur=1500, ease='cubic-bezier(.65,0,.2,1)';
+    mark.style.transformOrigin='0 0';
     sp.style.pointerEvents='none';
-    sp.animate([{opacity:1},{opacity:1,offset:.45},{opacity:0}],{duration:dur,easing:'ease',fill:'forwards'});
-    var a=mark.animate([{transform:'translate(0,0) scale(1)'},{transform:'translate('+(t.left-r.left)+'px,'+(t.top-r.top)+'px) scale('+sc+')'}],{duration:dur,easing:ease,fill:'forwards'});
-    a.onfinish=done;
+    text.animate([{opacity:1,transform:'translateX(0)'},{opacity:0,transform:'translateX(-14px)'}],{duration:500,easing:'ease-in',fill:'forwards'});
+    sp.animate([{backgroundColor:'rgba(0,0,0,0)'}],{duration:1,fill:'forwards'}); // page bg is identical, mark stays on top
+    var a=mark.animate([
+      {transform:'translate(0,0) scale(1)',boxShadow:'0 12px 40px rgba(255,107,74,.35)'},
+      {transform:'translate('+(t.left-r.left)+'px,'+(t.top-r.top)+'px) scale('+sc+')',boxShadow:'0 0 0 rgba(255,107,74,0)'}
+    ],{duration:dur,easing:ease,fill:'forwards'});
+    a.onfinish=function(){ if(real) finish(); else { sp.parentNode&&sp.parentNode.removeChild(sp); body.classList.remove('intro'); } };
   }
   setTimeout(function wait(){
     var as=document.getElementById('authScreen');
     var ready=!!as&&as.style.display!=='';
     var el=Date.now()-start;
-    if((ready&&el>1500)||el>4000) fly(); else setTimeout(wait,100);
+    if((ready&&el>1700)||el>4500) fly(); else setTimeout(wait,100);
   },100);
+  setTimeout(function(){ if(sp.parentNode) sp.parentNode.removeChild(sp); body.classList.remove('intro'); },9000);
 })();
 </script>
 <div class="toast-container" id="toastContainer"></div>

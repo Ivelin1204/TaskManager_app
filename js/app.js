@@ -461,11 +461,6 @@ $('taskList').addEventListener('click', async e=>{
     if(task._groupId) await updateDoc(doc(db,'groups',task._groupId,'tasks',id),{completed:!task.completed});
     else await updateDoc(doc(db,'users',currentUser.id,'tasks',id),{completed:!task.completed});
   }
-  else if(action==='gcomments'){
-    const wrap=btn.closest('.cmt-wrap'); wrap.classList.toggle('open');
-    if(wrap.classList.contains('open')){ openComments.add(id); wrap.querySelector('.cmt-input').focus(); } else openComments.delete(id);
-  }
-  else if(action==='gcomment-send') postComment(card);
   else if(action==='more'){
     const wrap=btn.closest('.task-actions-wrap');
     const isOpen=wrap.classList.contains('open');
@@ -888,6 +883,11 @@ $('groupTaskList').addEventListener('click',async e=>{
     document.querySelectorAll('.task-actions-wrap.open').forEach(w=>w.classList.remove('open'));
     if(!isOpen) wrap.classList.add('open');
   }
+  else if(action==='gcomments'){
+    const wrap=btn.closest('.cmt-wrap'); wrap.classList.toggle('open');
+    if(wrap.classList.contains('open')){ openComments.add(id); wrap.querySelector('.cmt-input').focus(); } else openComments.delete(id);
+  }
+  else if(action==='gcomment-send') postComment(card);
   else if(action==='gedit'&&task){ openTaskModal(task,currentGroup.id); }
   else if(action==='gdelete'&&task){
     card.classList.add('removing');

@@ -853,15 +853,20 @@ function commentsHTML(t){
   return `<div class="cmt-wrap${open?' open':''}">
     <button class="cmt-toggle" data-action="gcomments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Comments${list.length?` (${list.length})`:''}</button>
     <div class="cmt-panel">${items}
-      <div class="cmt-form"><input class="cmt-input" data-tid="${t.id}" maxlength="500" placeholder="Write a comment..."><button class="cmt-send" data-action="gcomment-send">Post</button></div>
+      ${t.completed
+        ?'<div class="cmt-closed">Task completed — comments are closed.</div>'
+        :`<div class="cmt-form"><input class="cmt-input" data-tid="${t.id}" maxlength="500" placeholder="Write a comment..."><button class="cmt-send" data-action="gcomment-send">Post</button></div>`}
     </div></div>`;
 }
 
 async function postComment(card){
   const id=card.dataset.id;
   const inp=card.querySelector('.cmt-input');
+  if(!inp||!currentGroup) return;
+  const t=getGroupTasks(currentGroup.id).find(x=>x.id===id);
+  if(!t||t.completed) return;
   const text=inp.value.trim();
-  if(!text||!currentGroup) return;
+  if(!text) return;
   inp.value='';
   await updateDoc(doc(db,'groups',currentGroup.id,'tasks',id),{comments:arrayUnion({userId:currentUser.id,username:currentUser.username,text,createdAt:Date.now()})});
 }
@@ -885,7 +890,7 @@ $('groupTaskList').addEventListener('click',async e=>{
   }
   else if(action==='gcomments'){
     const wrap=btn.closest('.cmt-wrap'); wrap.classList.toggle('open');
-    if(wrap.classList.contains('open')){ openComments.add(id); wrap.querySelector('.cmt-input').focus(); } else openComments.delete(id);
+    if(wrap.classList.contains('open')){ openComments.add(id); wrap.querySelector('.cmt-input')?.focus(); } else openComments.delete(id);
   }
   else if(action==='gcomment-send') postComment(card);
   else if(action==='gedit'&&task){ openTaskModal(task,currentGroup.id); }

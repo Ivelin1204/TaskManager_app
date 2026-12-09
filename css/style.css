@@ -813,3 +813,11 @@ body.intro .auth-box{-webkit-backdrop-filter:none;backdrop-filter:none;}
 .field input.invalid{border-color:var(--coral);box-shadow:0 0 0 3px rgba(255,107,74,.18);}
 .field input.shake{animation:fieldShake .35s;}
 @keyframes fieldShake{20%{transform:translateX(-5px);}40%{transform:translateX(5px);}60%{transform:translateX(-3px);}80%{transform:translateX(3px);}}
+
+/* sidebar menu typography (Unbounded is wide → slightly smaller) */
+.nav-item,.group-nav-item,.user-name,.theme-btn{font-family:'Unbounded',sans-serif;}
+.nav-item{font-size:12px;font-weight:500;letter-spacing:-.005em;}
+.nav-item.active{font-weight:600;}
+.group-nav-item{font-size:11.5px;font-weight:500;}
+.user-name{font-size:12px;font-weight:600;}
+.theme-btn{font-size:11.5px;font-weight:500;}

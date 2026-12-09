@@ -258,6 +258,7 @@ $('logoutBtn').addEventListener('click',()=>signOut(auth));
 onAuthStateChanged(auth, async (fbUser)=>{
   teardownAllSubscriptions();
   if(!fbUser){
+    document.body.classList.remove('lobby'); setSidebarCollapsed(sbCollapsedPref());
     currentUser=null; tasks=[]; myGroups=[];
     $('app').style.display='none'; $('fab').style.display='none';
     $('authScreen').style.display='flex';
@@ -265,6 +266,7 @@ onAuthStateChanged(auth, async (fbUser)=>{
     return;
   }
   currentUser = await getUserDoc(fbUser.uid);
+  enterLobby();
   $('authScreen').style.display='none';
   $('app').style.display='block';
   $('fab').style.display='flex';
@@ -329,12 +331,35 @@ $('backToGroups').addEventListener('click',()=>showPage('groups'));
 function openSidebar(){ $('sidebar').classList.add('open'); $('sidebarBackdrop').classList.add('open'); }
 function closeSidebar(){ $('sidebar').classList.remove('open'); $('sidebarBackdrop').classList.remove('open'); }
 $('mobileMenuBtn').addEventListener('click', openSidebar);
-(function(){
-  let col=false; try{ col=localStorage.getItem('lr-sidebar')==='collapsed'; }catch(e){}
-  const apply=()=>{ $('sidebar').classList.toggle('collapsed',col); $('sbToggle').title=$('sbToggle').ariaLabel=col?'Expand menu':'Collapse menu'; };
-  apply();
-  $('sbToggle').addEventListener('click',()=>{ col=!col; try{ localStorage.setItem('lr-sidebar',col?'collapsed':'expanded'); }catch(e){} apply(); });
-})();
+// Sidebar: collapsible rail + "lobby" (centered rail shown right after login)
+const sbCollapsedPref = ()=>{ try{ return localStorage.getItem('lr-sidebar')==='collapsed'; }catch(e){ return false; } };
+function setSidebarCollapsed(col){
+  $('sidebar').classList.toggle('collapsed',col);
+  $('sbToggle').title=$('sbToggle').ariaLabel=col?'Expand menu':'Collapse menu';
+}
+setSidebarCollapsed(sbCollapsedPref());
+$('sbToggle').addEventListener('click',()=>{
+  const col=!$('sidebar').classList.contains('collapsed');
+  try{ localStorage.setItem('lr-sidebar',col?'collapsed':'expanded'); }catch(e){}
+  setSidebarCollapsed(col);
+});
+const lobbyOK = ()=>window.matchMedia('(min-width:769px)').matches;
+function enterLobby(){
+  if(!lobbyOK()) return;
+  document.body.classList.add('lobby');
+  setSidebarCollapsed(true);
+}
+function exitLobby(){
+  if(!document.body.classList.contains('lobby')) return;
+  setSidebarCollapsed(false);
+  document.body.classList.remove('lobby');
+}
+$('sidebar').addEventListener('click',e=>{
+  if(!document.body.classList.contains('lobby')) return;
+  exitLobby();
+  if(e.target.closest('#sbToggle')){ e.stopPropagation(); e.preventDefault(); }   // first click only opens the menu
+},true);
+
 $('sidebarBackdrop').addEventListener('click', closeSidebar);
 
 function openChatPanel(){ $('groupChatPanel').classList.add('open'); $('chatBackdrop').classList.add('open'); }

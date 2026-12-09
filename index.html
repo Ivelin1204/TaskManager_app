@@ -176,6 +176,39 @@
 
       <!-- PAGE: MY TASKS -->
       <div class="page active" id="pageOverview">
+        <div class="ov-top">
+          <section class="ov-hero">
+            <div class="ov-dateline" id="ovDateLine"></div>
+            <h1 id="ovGreeting">Hello</h1>
+            <p id="ovSub"></p>
+            <form class="ov-quick" id="ovQuick" autocomplete="off">
+              <input id="ovQuickInput" type="text" maxlength="120" placeholder="Quick add a task — press Enter">
+              <button type="button" class="ov-today" id="ovQuickToday" aria-pressed="false">Due today</button>
+              <button type="submit" class="ov-add">Add</button>
+            </form>
+          </section>
+          <section class="ov-ringcard">
+            <div class="ov-ringwrap">
+              <svg viewBox="0 0 120 120" class="ov-ring"><circle class="trk" cx="60" cy="60" r="52"/><circle class="arc" id="ovRingArc" cx="60" cy="60" r="52" transform="rotate(-90 60 60)"/></svg>
+              <div class="ov-ringnum"><b id="ovRingPct">0%</b><span>Progress</span></div>
+            </div>
+            <div class="ov-legend" id="ovLegend"></div>
+          </section>
+        </div>
+        <div class="ov-trio">
+          <section class="ov-card"><h3>Next 7 days</h3><div id="ovWeek" class="ov-week"></div></section>
+          <section class="ov-card"><h3>Pending by priority</h3><div id="ovPrio"></div></section>
+          <section class="ov-card"><h3>Top categories</h3><div id="ovCats"></div></section>
+        </div>
+        <div class="ov-grid">
+          <section class="ov-card"><h3>Needs attention</h3><div id="ovAttention"></div></section>
+          <section class="ov-card"><h3>Coming up · next 7 days</h3><div id="ovUpcoming"></div></section>
+          <section class="ov-card ov-wide"><h3>My groups</h3><div id="ovGroups"></div></section>
+        </div>
+      </div>
+
+      <!-- PAGE: MY TASKS -->
+      <div class="page active" id="pageOverview">
         <div class="ov-hello"><h1 id="ovGreeting">Hello</h1><p id="ovSub"></p></div>
         <div class="ov-stats" id="ovStats"></div>
         <div class="ov-grid">

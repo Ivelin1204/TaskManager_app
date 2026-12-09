@@ -526,18 +526,39 @@ function renderOverview(){
   const td=today();
   const h=new Date().getHours();
   const hello=h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+  $('ovDateLine').textContent=new Date().toLocaleDateString(LOC(),{weekday:'long',month:'long',day:'numeric'});
   $('ovGreeting').textContent=`${hello}, ${currentUser.displayName||currentUser.username}`;
   const dueToday=all.filter(t=>!t.completed&&t.due===td).length;
   $('ovSub').textContent=pending
     ? `You have ${pending} pending task${pending!==1?'s':''}${dueToday?`, ${dueToday} due today`:''}${overdue.length?` and ${overdue.length} overdue`:''}.`
     : (total?'All caught up — nothing pending.':'No tasks yet. Create your first one from My Tasks.');
-  const card=(cls,num,label,sub)=>`<div class="ov-stat ${cls}"><div class="ov-num">${num}</div><div class="ov-label">${label}</div>${sub||''}</div>`;
-  $('ovStats').innerHTML=
-    card('t-coral',total,'Total tasks')+
-    card('t-teal',done,'Completed')+
-    card('t-amber',pending,'Pending')+
-    card('t-red',overdue.length,'Overdue')+
-    card('t-violet',prog+'%','Progress',`<div class="ov-bar"><i style="width:${prog}%"></i></div>`);
+
+  // progress ring
+  const C=2*Math.PI*52, arc=$('ovRingArc');
+  arc.style.strokeDasharray=C; arc.style.strokeDashoffset=C*(1-prog/100);
+  $('ovRingPct').textContent=prog+'%';
+  $('ovLegend').innerHTML=
+    `<div><i style="background:var(--teal)"></i><span>Completed</span><b>${done}</b></div>`+
+    `<div><i style="background:var(--amber)"></i><span>Pending</span><b>${pending}</b></div>`+
+    `<div><i style="background:#EF4444"></i><span>Overdue</span><b>${overdue.length}</b></div>`;
+
+  // next 7 days bars
+  const days=[...Array(7)].map((_,i)=>{ const d=new Date(Date.now()+i*864e5); return {iso:d.toISOString().slice(0,10),label:d.toLocaleDateString(LOC(),{weekday:'short'}),n:0}; });
+  all.forEach(t=>{ if(t.completed||!t.due) return; const d=days.find(x=>x.iso===t.due); if(d) d.n++; });
+  const mx=Math.max(1,...days.map(d=>d.n));
+  $('ovWeek').innerHTML=days.map((d,i)=>`<div class="ov-day${i===0?' today':''}"><span class="n">${d.n||''}</span><div class="bar"><i style="height:${d.n?Math.max(10,d.n/mx*100):4}%"></i></div><span class="l">${i===0?'Today':d.label}</span></div>`).join('');
+
+  // priority
+  const pend=all.filter(t=>!t.completed);
+  const pr=[['High','#FF6B4A','high'],['Medium','#F5B942','medium'],['Low','#2DD4BF','low']].map(([l,c,k])=>({l,c,n:pend.filter(t=>t.priority===k).length}));
+  const pmx=Math.max(1,...pr.map(x=>x.n));
+  $('ovPrio').innerHTML=pend.length?pr.map(x=>`<div class="ov-hbar"><span>${x.l}</span><div class="trk"><i style="width:${x.n/pmx*100}%;background:${x.c}"></i></div><b>${x.n}</b></div>`).join(''):'<div class="ov-empty">Nothing pending.</div>';
+
+  // categories
+  const cm=new Map(); all.forEach(t=>{ if(t.category) cm.set(t.category,(cm.get(t.category)||0)+1); });
+  const cats=[...cm.entries()].sort((a,b)=>b[1]-a[1]).slice(0,4); const cmx=Math.max(1,...cats.map(c=>c[1]));
+  $('ovCats').innerHTML=cats.length?cats.map(([n,v])=>`<div class="ov-hbar"><span>${esc(n)}</span><div class="trk"><i style="width:${v/cmx*100}%;background:var(--violet)"></i></div><b>${v}</b></div>`).join(''):'<div class="ov-empty">No categories yet.</div>';
+
   const row=t=>`<div class="ov-row" data-goto="${t._groupId?'group:'+t._groupId:'myTasks'}">
       <span class="ov-dot p${t.priority?t.priority[0]:'m'}"></span>
       <span class="ov-title">${esc(t.title)}</span>
@@ -545,14 +566,25 @@ function renderOverview(){
   const byDue=(a,b)=>(a.due||'9').localeCompare(b.due||'9')||(pRank[a.priority]??1)-(pRank[b.priority]??1);
   const attn=all.filter(t=>!t.completed&&t.due&&t.due<=td).sort(byDue).slice(0,6);
   $('ovAttention').innerHTML=attn.length?attn.map(row).join(''):'<div class="ov-empty">Nothing overdue or due today.</div>';
-  const end=new Date(Date.now()+7*864e5).toISOString().slice(0,10);
+  const end=days[6].iso;
   const up=all.filter(t=>!t.completed&&t.due&&t.due>td&&t.due<=end).sort(byDue).slice(0,6);
   $('ovUpcoming').innerHTML=up.length?up.map(row).join(''):'<div class="ov-empty">No tasks due in the next 7 days.</div>';
   $('ovGroups').innerHTML=myGroups.length?`<div class="ov-groups">`+myGroups.map(g=>{
-    const gt=getGroupTasks(g.id), gd=gt.filter(t=>t.completed).length;
-    return `<div class="ov-group" data-goto="group:${g.id}"><b>${esc(g.name)}</b><span>${gt.length} task${gt.length!==1?'s':''} · ${gd} done · ${(g.members||[]).length} member${(g.members||[]).length!==1?'s':''}</span></div>`;
+    const gt=getGroupTasks(g.id), gd=gt.filter(t=>t.completed).length, gp=gt.length?Math.round(gd/gt.length*100):0;
+    return `<div class="ov-group" data-goto="group:${g.id}"><b>${esc(g.name)}</b><span>${gt.length} task${gt.length!==1?'s':''} · ${gd} done · ${(g.members||[]).length} member${(g.members||[]).length!==1?'s':''}</span><div class="ov-bar"><i style="width:${gp}%"></i></div></div>`;
   }).join('')+`</div>`:'<div class="ov-empty">You are not in any group yet.</div>';
 }
+
+// quick add
+let quickToday=false;
+$('ovQuickToday').addEventListener('click',()=>{ quickToday=!quickToday; $('ovQuickToday').classList.toggle('on',quickToday); $('ovQuickToday').setAttribute('aria-pressed',quickToday); });
+$('ovQuick').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const title=$('ovQuickInput').value.trim(); if(!title||!currentUser) return;
+  $('ovQuickInput').value='';
+  await addDoc(collection(db,'users',currentUser.id,'tasks'),{completed:false,createdAt:Date.now(),title,description:'',category:'',priority:'medium',due:quickToday?today():'',assignedTo:null});
+  $('ovQuickInput').focus();
+});
 $('pageOverview').addEventListener('click',e=>{
   const el=e.target.closest('[data-goto]'); if(!el) return;
   const g=el.dataset.goto;

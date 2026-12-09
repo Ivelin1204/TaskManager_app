@@ -16,6 +16,8 @@ const DICT = {
 'Needs attention':'Изискват внимание','Total tasks':'Общо задачи','Total Tasks':'Общо задачи','Completed':'Изпълнени','Pending':'Чакащи','Overdue':'Просрочени','Progress':'Напредък',
 'Nothing overdue or due today.':'Няма просрочени или за днес.','No tasks due in the next 7 days.':'Няма задачи за следващите 7 дни.','You are not in any group yet.':'Още не си в нито една група.',
 'All caught up — nothing pending.':'Всичко е свършено — няма чакащи задачи.','No tasks yet. Create your first one from My Tasks.':'Още няма задачи. Създай първата от „Моите задачи“.',
+'Next 7 days':'Следващите 7 дни','Pending by priority':'Чакащи по приоритет','Top categories':'Топ категории','No categories yet.':'Още няма категории.','Nothing pending.':'Няма чакащи.',
+'Quick add a task — press Enter':'Бързо добавяне на задача — натисни Enter','Add':'Добави',
 // filters / tasks
 'Search tasks…':'Търсене на задачи…','All categories':'Всички категории','All priorities':'Всички приоритети','High':'Висок','Medium':'Среден','Low':'Нисък',
 'All status':'Всички статуси','Due date':'Краен срок','Priority':'Приоритет','List':'Списък','Grid':'Мрежа','Calendar':'Календар','Add task':'Добави задача',

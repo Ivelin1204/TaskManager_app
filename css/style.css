@@ -691,3 +691,39 @@ body.intro.intro-land .sidebar-brand .mark,body.intro.intro-land .auth-logo .mar
 }
 @keyframes sbPulse{70%{box-shadow:0 0 0 12px rgba(255,107,74,0);}100%{box-shadow:0 0 0 0 rgba(255,107,74,0);}}
 @media(min-width:769px){.sidebar-brand{cursor:pointer;}}
+
+/* Overview v2 */
+.ov-top{display:grid;grid-template-columns:1fr 300px;gap:16px;margin-bottom:16px;}
+.ov-hero,.ov-ringcard{background:var(--card);border:1px solid var(--border);border-radius:24px;padding:24px 26px;-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);box-shadow:var(--glass-hl);}
+.ov-hero{background:linear-gradient(135deg,rgba(255,107,74,.16),rgba(245,185,66,.06) 55%,transparent),var(--card);}
+.ov-dateline{font:600 12px 'Manrope',sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--coral);margin-bottom:6px;}
+.ov-hero h1{font-family:'Manrope',sans-serif;font-size:28px;font-weight:800;margin-bottom:6px;}
+.ov-hero p{color:var(--text-dim);font-size:14px;margin-bottom:18px;}
+.ov-quick{display:flex;gap:8px;flex-wrap:wrap;}
+.ov-quick input{flex:1;min-width:180px;background:var(--bg-soft);border:1px solid var(--border);border-radius:14px;padding:12px 14px;color:var(--text);font:14px 'Inter',sans-serif;outline:none;}
+.ov-quick input:focus{border-color:var(--coral);}
+.ov-today{background:var(--bg-soft);border:1px solid var(--border);color:var(--text-dim);border-radius:14px;padding:0 14px;font:600 12.5px 'Manrope',sans-serif;cursor:pointer;}
+.ov-today.on{background:rgba(255,107,74,.18);border-color:var(--coral);color:var(--coral);}
+.ov-add{background:var(--coral);color:#1A1410;border:none;border-radius:14px;padding:0 20px;font:700 13.5px 'Manrope',sans-serif;cursor:pointer;}
+.ov-add:hover{filter:brightness(1.08);}
+.ov-ringcard{display:flex;flex-direction:column;align-items:center;gap:14px;}
+.ov-ringwrap{position:relative;width:132px;height:132px;}
+.ov-ring{width:100%;height:100%;} .ov-ring circle{fill:none;stroke-width:10;}
+.ov-ring .trk{stroke:var(--border);} .ov-ring .arc{stroke:var(--teal);stroke-linecap:round;transition:stroke-dashoffset 1s cubic-bezier(.22,1,.36,1);}
+.ov-ringnum{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.ov-ringnum b{font:800 26px 'Manrope',sans-serif;} .ov-ringnum span{font-size:11px;color:var(--text-dim);}
+.ov-legend{width:100%;display:flex;flex-direction:column;gap:6px;font-size:12.5px;}
+.ov-legend div{display:flex;align-items:center;gap:8px;} .ov-legend i{width:8px;height:8px;border-radius:50%;} .ov-legend span{flex:1;color:var(--text-dim);} .ov-legend b{font-family:'Manrope',sans-serif;}
+.ov-trio{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:16px;margin-bottom:16px;}
+.ov-week{display:flex;align-items:flex-end;gap:8px;height:130px;}
+.ov-day{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;}
+.ov-day .bar{flex:1;width:100%;display:flex;align-items:flex-end;} .ov-day .bar i{display:block;width:100%;border-radius:8px;background:var(--bg-soft);border:1px solid var(--border);transition:height .6s cubic-bezier(.22,1,.36,1);}
+.ov-day.today .bar i{background:linear-gradient(180deg,var(--coral),var(--amber));border-color:transparent;}
+.ov-day .n{font:700 11px 'Manrope',sans-serif;height:14px;} .ov-day .l{font-size:10.5px;color:var(--text-dim);}
+.ov-hbar{display:grid;grid-template-columns:76px 1fr 24px;align-items:center;gap:10px;margin-bottom:12px;font-size:12.5px;}
+.ov-hbar span{color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ov-hbar .trk{height:8px;border-radius:8px;background:var(--bg-soft);overflow:hidden;} .ov-hbar .trk i{display:block;height:100%;border-radius:8px;transition:width .6s;}
+.ov-hbar b{font-family:'Manrope',sans-serif;text-align:right;}
+.ov-group .ov-bar{margin-top:8px;}
+@media(max-width:1024px){.ov-top{grid-template-columns:1fr;}.ov-ringcard{flex-direction:row;justify-content:center;gap:24px;}.ov-trio{grid-template-columns:1fr 1fr;}.ov-trio .ov-card:first-child{grid-column:1/-1;}}
+@media(max-width:768px){.ov-trio{grid-template-columns:1fr;}.ov-hero h1{font-size:22px;}.ov-ringcard{flex-direction:column;}}

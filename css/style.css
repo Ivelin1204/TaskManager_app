@@ -727,3 +727,4 @@ body.intro.intro-land .sidebar-brand .mark,body.intro.intro-land .auth-logo .mar
 .ov-group .ov-bar{margin-top:8px;}
 @media(max-width:1024px){.ov-top{grid-template-columns:1fr;}.ov-ringcard{flex-direction:row;justify-content:center;gap:24px;}.ov-trio{grid-template-columns:1fr 1fr;}.ov-trio .ov-card:first-child{grid-column:1/-1;}}
 @media(max-width:768px){.ov-trio{grid-template-columns:1fr;}.ov-hero h1{font-size:22px;}.ov-ringcard{flex-direction:column;}}
+.ov-group .ov-bar i{background:var(--coral);}

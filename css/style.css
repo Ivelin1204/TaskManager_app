@@ -729,5 +729,6 @@ body.intro.intro-land .sidebar-brand .mark,body.intro.intro-land .auth-logo .mar
 @media(max-width:768px){.ov-trio{grid-template-columns:1fr;}.ov-hero h1{font-size:22px;}.ov-ringcard{flex-direction:column;}}
 .ov-group .ov-bar i{background:var(--coral);}
 /* nothing is "selected" while the centered menu is shown */
-body.lobby .nav-item.active,body.lobby .group-nav-item.active{background:transparent;border-color:transparent;box-shadow:none;color:var(--text-dim);font-weight:500;}
-body.lobby .nav-item.active svg{color:inherit;}
+body.lobby .nav-item.active:not(:hover),body.lobby .group-nav-item.active:not(:hover){background:transparent;border-color:transparent;box-shadow:none;color:var(--text-dim);font-weight:500;}
+body.lobby .nav-item.active:not(:hover) svg{color:inherit;}
+body.lobby .nav-item.active:hover{background:rgba(255,255,255,.07);color:var(--text);}

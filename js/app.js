@@ -341,6 +341,7 @@ function showPage(page, groupId){
     $('navMyTasks').classList.add('active');
     $('topbarTitle').textContent='My Tasks';
     renderAll();
+    playStatsIntro();
   } else if(page==='groups'){
     $('pageGroups').classList.add('active');
     $('navGroups').classList.add('active');
@@ -492,35 +493,51 @@ function getFiltered(){
   });
 }
 
-function animNum(el, to, suffix='', duration=1200){
+function animNum(el, to, suffix='', duration=1200, delay=0){
   const from=parseFloat(el.dataset.val||'0')||0;
   el.dataset.val=to;
-  if(from===to){el.textContent=to+suffix;return;}
-  const start=performance.now();
+  const tok=el._tok=(el._tok||0)+1;          // a newer call cancels the running one
+  if(document.body.classList.contains('intro')||from===to){ el.textContent=to+suffix; return; }
   const ease=x=>1-Math.pow(1-x,4);
+  const begin=performance.now()+delay;
   const tick=now=>{
-    const p=Math.min((now-start)/duration,1);
+    if(el._tok!==tok) return;
+    const p=Math.max(0,Math.min((now-begin)/duration,1));
     el.textContent=Math.round(from+(to-from)*ease(p))+suffix;
     if(p<1) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
 }
 
-function renderStats(){
+function renderStats(intro){
   const all=getAllMyTasks();
   const total=all.length, done=all.filter(t=>t.completed).length;
   const overdue=all.filter(isOverdue).length, pending=total-done;
   const prog=total?Math.round(done/total*100):0;
-  animNum($('sTotal'),total); animNum($('sDone'),done);
-  animNum($('sPending'),pending); animNum($('sOverdue'),overdue);
-  animNum($('sProgress'),prog,'%');
-  $('bDone').style.width=(total?done/total*100:0)+'%';
-  $('bPending').style.width=(total?pending/total*100:0)+'%';
-  $('bOverdue').style.width=(total?overdue/total*100:0)+'%';
-  $('bProgress').style.width=prog+'%';
+  const d=i=>intro?260+i*80:0;
+  animNum($('sTotal'),total,'',1000,d(0)); animNum($('sDone'),done,'',1000,d(1));
+  animNum($('sPending'),pending,'',1000,d(2)); animNum($('sOverdue'),overdue,'',1000,d(3));
+  animNum($('sProgress'),prog,'%',1000,d(4));
+  [['bDone',total?done/total*100:0,1],['bPending',total?pending/total*100:0,2],['bOverdue',total?overdue/total*100:0,3],['bProgress',prog,4]].forEach(([id,w,i])=>{
+    const b=$(id); b.style.transitionDelay=intro?(d(i)+'ms'):''; b.style.width=w+'%';
+  });
   const badge=$('myTasksBadge');
   if(pending>0){badge.textContent=pending;badge.style.display='';}else badge.style.display='none';
 }
+// Replays the number count-up, pop-in and bar growth (when My Tasks is opened / after the intro)
+function playStatsIntro(){
+  if(document.body.classList.contains('intro')) return;
+  const nums=['sTotal','sDone','sPending','sOverdue','sProgress'].map($);
+  const bars=['bDone','bPending','bOverdue','bProgress'].map($);
+  nums.forEach((el,i)=>{ el.dataset.val='0'; el.textContent=i===4?'0%':'0'; el.classList.remove('pop'); el.style.setProperty('--d',(260+i*80)+'ms'); });
+  bars.forEach(b=>{ b.style.transition='none'; b.style.transitionDelay=''; b.style.width='0%'; });
+  void document.body.offsetWidth;
+  bars.forEach(b=>{ b.style.transition=''; });
+  nums.forEach(el=>el.classList.add('pop'));
+  renderStats(true);
+}
+new MutationObserver(()=>{ if(!document.body.classList.contains('intro')&&currentPage==='myTasks') playStatsIntro(); })
+  .observe(document.body,{attributes:true,attributeFilter:['class']});
 
 function renderCategories(){
   const cats=[...new Set(tasks.map(t=>t.category).filter(Boolean))].sort();

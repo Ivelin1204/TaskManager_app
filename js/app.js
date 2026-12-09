@@ -377,7 +377,8 @@ $('sidebar').addEventListener('mouseleave',()=>{
 $('sidebar').addEventListener('click',e=>{
   if(!lobbyOn()) return;
   if(!document.body.classList.contains('lobby-open')){ lobbyOpen(true); e.stopPropagation(); e.preventDefault(); return; }  // touch: first tap opens
-  if(e.target.closest('.nav-item,.group-nav-item,#userCard')&&!e.target.closest('#logoutBtn')) exitLobby();   // choosing something goes to the page
+  if(e.target.closest('.lang-sw,#themeBtn,#logoutBtn')) return;   // language, theme and sign-out work right in the centered menu
+  if(e.target.closest('.nav-item,.group-nav-item,#userCard')) exitLobby();   // choosing something goes to the page
   else { e.stopPropagation(); e.preventDefault(); }
 },true);
 

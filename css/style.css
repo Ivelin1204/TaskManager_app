@@ -802,3 +802,8 @@ body.intro .auth-box{-webkit-backdrop-filter:none;backdrop-filter:none;}
 .auth-back:hover svg{transform:translateX(-3px);}
 .auth-back:active{transform:scale(.98);}
 @keyframes okIn{from{opacity:0;transform:translateY(8px) scale(.98);}to{opacity:1;transform:none;}}
+
+/* task form: empty-title feedback */
+.field input.invalid{border-color:var(--coral);box-shadow:0 0 0 3px rgba(255,107,74,.18);}
+.field input.shake{animation:fieldShake .35s;}
+@keyframes fieldShake{20%{transform:translateX(-5px);}40%{transform:translateX(5px);}60%{transform:translateX(-3px);}80%{transform:translateX(3px);}}

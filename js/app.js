@@ -864,18 +864,29 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape') { closeTaskModal(
 
 $('taskSave').addEventListener('click',async ()=>{
   const title=$('fTitle').value.trim();
-  if(!title) return;
-  const data={ title, description:$('fDesc').innerHTML.trim(), category:$('fCategory').value.trim(), priority:$('fPriority').value, due:$('fDue').value, assignedTo:$('fAssign').value||null };
-
-  if(editingGroupId){
-    if(editingTaskId) await updateDoc(doc(db,'groups',editingGroupId,'tasks',editingTaskId), data);
-    else await addDoc(collection(db,'groups',editingGroupId,'tasks'), {completed:false,createdAt:Date.now(),...data});
-  } else {
-    if(editingTaskId) await updateDoc(doc(db,'users',currentUser.id,'tasks',editingTaskId), data);
-    else await addDoc(collection(db,'users',currentUser.id,'tasks'), {completed:false,createdAt:Date.now(),...data});
+  if(!title){
+    const f=$('fTitle'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake','invalid'); f.focus();
+    return;
   }
-  closeTaskModal();
+  const data={ title, description:$('fDesc').innerHTML.trim(), category:$('fCategory').value.trim(), priority:$('fPriority').value, due:$('fDue').value, assignedTo:$('fAssign').value||null };
+  const btn=$('taskSave'); if(btn.disabled) return;
+  btn.disabled=true;
+  try{
+    if(editingGroupId){
+      if(editingTaskId) await updateDoc(doc(db,'groups',editingGroupId,'tasks',editingTaskId), data);
+      else await addDoc(collection(db,'groups',editingGroupId,'tasks'), {completed:false,createdAt:Date.now(),...data});
+    } else {
+      if(editingTaskId) await updateDoc(doc(db,'users',currentUser.id,'tasks',editingTaskId), data);
+      else await addDoc(collection(db,'users',currentUser.id,'tasks'), {completed:false,createdAt:Date.now(),...data});
+    }
+    closeTaskModal();
+  }catch(err){
+    console.error('Save task failed',err);
+    showToast('overdue',ICONS.alertTriangle,t('Error'),err&&err.code==='permission-denied'?t("You don't have permission to save this task"):t('Could not save the task. Try again.'));
+  }
+  btn.disabled=false;
 });
+$('fTitle').addEventListener('input',()=>$('fTitle').classList.remove('invalid','shake'));
 
 // Rich editor
 document.querySelector('.rich-toolbar').addEventListener('mousedown', e=>{

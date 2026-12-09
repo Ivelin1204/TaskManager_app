@@ -10,6 +10,11 @@ const DICT = {
 'Password must be at least 6 characters.':'Паролата трябва да е поне 6 символа.','Username can only contain letters, numbers and underscores.':'Потребителското име може да съдържа само букви, цифри и долна черта.',
 'Username already taken.':'Потребителското име е заето.','Registration failed.':'Регистрацията не успя.',
 'Show password':'Покажи паролата','Hide password':'Скрий паролата',
+'Email':'Имейл','Email or username':'Имейл или потребителско име','Enter your email or username':'Въведи имейл или потребителско име','Forgot password?':'Забравена парола?','Reset password':'Възстановяване на парола',
+"Enter the email you registered with and we'll send you a link to set a new password.":'Въведи имейла, с който си се регистрирал, и ще ти изпратим линк за нова парола.',
+'Send reset link':'Изпрати линк','← Back to sign in':'← Назад към вход','Invalid email or password.':'Грешен имейл или парола.','Enter a valid email.':'Въведи валиден имейл.',
+'If an account exists for this email, a reset link has been sent. Check your inbox (and spam).':'Ако има акаунт с този имейл, изпратихме линк за възстановяване. Провери пощата си (и спама).',
+'Too many attempts. Try again later.':'Твърде много опити. Опитай по-късно.','Could not send the email. Try again.':'Неуспешно изпращане. Опитай пак.','This email is already registered.':'Този имейл вече е регистриран.','Check your email':'Провери имейла си',
 // nav
 'Menu':'Меню','Overview':'Общ преглед','My Tasks':'Моите задачи','Groups':'Групи','My Groups':'Моите групи','My groups':'Моите групи','No groups yet':'Още няма групи',
 'Dark mode':'Тъмна тема','Light mode':'Светла тема','Notifications':'Известия','Clear all':'Изчисти всички',
@@ -51,6 +56,7 @@ const MON_BG=['януари','февруари','март','април','май'
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 const pl=(n,one,many)=>n===1?one:many;
 const PATTERNS=[
+ [/^Confirm (.+) to enable password reset and email sign-in$/,(m)=>`Потвърди ${m[1]}, за да включиш възстановяване на парола и вход с имейл`],
  [/^Last seen (\d+) min ago$/,(m)=>`Последно на линия: преди ${m[1]} мин`],
  [/^Last seen today at (.+)$/,(m)=>`Последно на линия: днес в ${m[1]}`],
  [/^Last seen yesterday at (.+)$/,(m)=>`Последно на линия: вчера в ${m[1]}`],

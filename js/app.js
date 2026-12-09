@@ -1,7 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  signOut, reauthenticateWithCredential, updatePassword, EmailAuthProvider
+  signOut, reauthenticateWithCredential, updatePassword, EmailAuthProvider,
+  sendPasswordResetEmail, verifyBeforeUpdateEmail
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, getDocs,
@@ -226,11 +227,48 @@ $('loginBtn').addEventListener('click',async ()=>{
   if(!username||!password){ $('loginErr').textContent='Please fill all fields.'; return; }
   $('loginErr').textContent='';
   try{
-    await signInWithEmailAndPassword(auth, username.toLowerCase()+SYNTHETIC_DOMAIN, password);
+    await signInWithEmailAndPassword(auth, username.includes('@')?username:username.toLowerCase()+SYNTHETIC_DOMAIN, password);   // email, or legacy username accounts
   }catch(err){
-    $('loginErr').textContent='Invalid username or password.';
+    $('loginErr').textContent='Invalid email or password.';
   }
 });
+
+// ── Forgot password ──
+function showAuthPanel(which){   // 'login' | 'reset'
+  $('loginForm').style.display=which==='login'?'':'none';
+  $('resetForm').style.display=which==='reset'?'':'none';
+  document.querySelector('.auth-tabs').style.display=which==='reset'?'none':'';
+  if(which==='reset'){ $('resetEmail').value=$('loginUsername').value.includes('@')?$('loginUsername').value.trim():''; $('resetMsg').textContent=''; setTimeout(()=>$('resetEmail').focus(),50); }
+}
+$('forgotLink').addEventListener('click',()=>showAuthPanel('reset'));
+$('resetBack').addEventListener('click',()=>showAuthPanel('login'));
+$('resetBtn').addEventListener('click',async ()=>{
+  const email=$('resetEmail').value.trim(), msg=$('resetMsg');
+  msg.style.color='var(--coral)';
+  if(!email||!email.includes('@')){ msg.textContent='Enter a valid email.'; return; }
+  $('resetBtn').disabled=true;
+  try{
+    await sendPasswordResetEmail(auth,email);
+    msg.style.color='var(--teal)'; msg.textContent='If an account exists for this email, a reset link has been sent. Check your inbox (and spam).';
+  }catch(err){
+    msg.textContent = err.code==='auth/invalid-email' ? 'Enter a valid email.' : err.code==='auth/too-many-requests' ? 'Too many attempts. Try again later.' : 'Could not send the email. Try again.';
+  }
+  $('resetBtn').disabled=false;
+});
+[$('resetEmail')].forEach(el=>el.addEventListener('keydown',e=>e.key==='Enter'&&$('resetBtn').click()));
+
+// Older accounts signed in with username@ledger.local: ask Firebase to verify their real email so password reset works
+function maybeMigrateEmail(fbUser){
+  if(!fbUser.email||!fbUser.email.endsWith(SYNTHETIC_DOMAIN)) return;
+  const real=currentUser&&currentUser.email;
+  if(!real||!real.includes('@')||real.endsWith(SYNTHETIC_DOMAIN)) return;
+  if(Date.now()-(currentUser.migrateMailAt||0)<864e5) return;
+  verifyBeforeUpdateEmail(fbUser,real).then(()=>{
+    updateDoc(doc(db,'users',fbUser.uid),{migrateMailAt:Date.now()}).catch(()=>{});
+    currentUser.migrateMailAt=Date.now();
+    showToast('soon',ICONS.checkCircle,t('Check your email'),t(`Confirm ${real} to enable password reset and email sign-in`));
+  }).catch(()=>{});
+}
 $('registerBtn').addEventListener('click',async ()=>{
   const username=$('regUsername').value.trim();
   const email=$('regEmail').value.trim();
@@ -243,11 +281,11 @@ $('registerBtn').addEventListener('click',async ()=>{
   try{
     const unameSnap=await getDoc(doc(db,'usernames',usernameLower));
     if(unameSnap.exists()){ $('registerErr').textContent='Username already taken.'; return; }
-    const cred=await createUserWithEmailAndPassword(auth, usernameLower+SYNTHETIC_DOMAIN, password);
+    const cred=await createUserWithEmailAndPassword(auth, email, password);
     await setDoc(doc(db,'users',cred.user.uid),{username,email,displayName:username,bio:'',avatarColor:AVATAR_COLORS[0],photoURL:null,createdAt:Date.now()});
     await setDoc(doc(db,'usernames',usernameLower),{uid:cred.user.uid});
   }catch(err){
-    $('registerErr').textContent = err.code==='auth/email-already-in-use' ? 'Username already taken.' : (err.message||'Registration failed.');
+    $('registerErr').textContent = err.code==='auth/email-already-in-use' ? 'This email is already registered.' : err.code==='auth/invalid-email' ? 'Enter a valid email.' : (err.message||'Registration failed.');
   }
 });
 [$('loginUsername'),$('loginPassword')].forEach(el=>el.addEventListener('keydown',e=>e.key==='Enter'&&$('loginBtn').click()));
@@ -271,6 +309,7 @@ onAuthStateChanged(auth, async (fbUser)=>{
   $('app').style.display='block';
   $('fab').style.display='flex';
   startPresence();
+  setTimeout(()=>maybeMigrateEmail(fbUser),4000);
   subscribePersonalTasks(fbUser.uid);
   subscribeGroups(fbUser.uid);
   initNotifications();
@@ -1526,7 +1565,7 @@ $('profileSave').addEventListener('click',async ()=>{
     if(newPw.length<6){ $('pPwMsg').style.color='var(--coral)'; $('pPwMsg').textContent='New password must be at least 6 characters.'; return; }
     if(newPw!==confirmPw){ $('pPwMsg').style.color='var(--coral)'; $('pPwMsg').textContent='Passwords do not match.'; return; }
     try{
-      const cred=EmailAuthProvider.credential(currentUser.username.toLowerCase()+SYNTHETIC_DOMAIN, oldPw);
+      const cred=EmailAuthProvider.credential(auth.currentUser.email, oldPw);
       await reauthenticateWithCredential(auth.currentUser, cred);
       await updatePassword(auth.currentUser, newPw);
       $('pPwMsg').style.color='var(--teal)'; $('pPwMsg').textContent='✓ Password updated successfully.';

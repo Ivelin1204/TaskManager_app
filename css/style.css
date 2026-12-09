@@ -777,3 +777,9 @@ body.lobby .nav-item.active:hover{background:rgba(255,255,255,.07);color:var(--t
 .pw-eye svg{width:18px;height:18px;}
 /* intro: no blur box behind the flying logo */
 body.intro .auth-box{-webkit-backdrop-filter:none;backdrop-filter:none;}
+
+.auth-forgot{text-align:right;margin:-6px 0 12px;}
+.auth-forgot button{background:none;border:none;color:var(--text-dim);font:600 12.5px 'Manrope',sans-serif;cursor:pointer;padding:2px 0;}
+.auth-forgot button:hover{color:var(--coral);}
+.auth-reset-title{font-family:'Manrope',sans-serif;font-size:20px;font-weight:800;margin-bottom:6px;}
+.auth-reset-text{font-size:13px;color:var(--text-dim);margin-bottom:18px;line-height:1.5;}

@@ -1145,12 +1145,17 @@ async function renderGroupChat(){
   container.innerHTML=msgs.map(m=>{
     const isMine=m.userId===currentUser.id;
     const u=senderMap.get(m.userId);
-    const name=u?u.username:'Unknown';
+    const name=u?(u.displayName||u.username):'Unknown';
     const time=new Date(m.createdAt).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'});
+    const ast=u&&u.photoURL?`background-image:url(${u.photoURL});background-size:cover;background-position:center;`:(u&&u.avatarColor?`background:${u.avatarColor};`:'');
+    const ava=`<div class="chat-ava" style="${ast}" title="${esc(name)}">${u&&u.photoURL?'':esc(name[0].toUpperCase())}</div>`;
     return `<div class="chat-msg ${isMine?'mine':'theirs'}">
-      ${!isMine?`<div style="font-size:10.5px;color:var(--text-faint);margin-bottom:3px;font-family:'Manrope',sans-serif;font-weight:700">${esc(name)}</div>`:''}
-      <div class="bubble">${esc(m.text)}</div>
-      <div class="chat-meta ${isMine?'mine':''}">${time}</div>
+      ${ava}
+      <div class="chat-body">
+        ${!isMine?`<div class="chat-name">${esc(name)}</div>`:''}
+        <div class="bubble">${esc(m.text)}</div>
+        <div class="chat-meta ${isMine?'mine':''}">${time}</div>
+      </div>
     </div>`;
   }).join('');
   container.scrollTop=container.scrollHeight;

@@ -783,3 +783,7 @@ body.intro .auth-box{-webkit-backdrop-filter:none;backdrop-filter:none;}
 .auth-forgot button:hover{color:var(--coral);}
 .auth-reset-title{font-family:'Manrope',sans-serif;font-size:20px;font-weight:800;margin-bottom:6px;}
 .auth-reset-text{font-size:13px;color:var(--text-dim);margin-bottom:18px;line-height:1.5;}
+
+#resetMsg{min-height:0;line-height:1.45;margin:12px 0 4px;}
+.auth-reset-note{font-size:12px;line-height:1.5;color:var(--text-faint);margin:10px 0 6px;text-align:center;}
+#resetForm .auth-forgot{margin-top:10px;}

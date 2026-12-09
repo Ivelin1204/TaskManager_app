@@ -329,6 +329,12 @@ $('backToGroups').addEventListener('click',()=>showPage('groups'));
 function openSidebar(){ $('sidebar').classList.add('open'); $('sidebarBackdrop').classList.add('open'); }
 function closeSidebar(){ $('sidebar').classList.remove('open'); $('sidebarBackdrop').classList.remove('open'); }
 $('mobileMenuBtn').addEventListener('click', openSidebar);
+(function(){
+  let col=false; try{ col=localStorage.getItem('lr-sidebar')==='collapsed'; }catch(e){}
+  const apply=()=>{ $('sidebar').classList.toggle('collapsed',col); $('sbToggle').title=$('sbToggle').ariaLabel=col?'Expand menu':'Collapse menu'; };
+  apply();
+  $('sbToggle').addEventListener('click',()=>{ col=!col; try{ localStorage.setItem('lr-sidebar',col?'collapsed':'expanded'); }catch(e){} apply(); });
+})();
 $('sidebarBackdrop').addEventListener('click', closeSidebar);
 
 function openChatPanel(){ $('groupChatPanel').classList.add('open'); $('chatBackdrop').classList.add('open'); }

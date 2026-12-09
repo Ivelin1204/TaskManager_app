@@ -253,7 +253,7 @@ $('registerBtn').addEventListener('click',async ()=>{
 [$('loginUsername'),$('loginPassword')].forEach(el=>el.addEventListener('keydown',e=>e.key==='Enter'&&$('loginBtn').click()));
 [$('regUsername'),$('regEmail'),$('regPassword')].forEach(el=>el.addEventListener('keydown',e=>e.key==='Enter'&&$('registerBtn').click()));
 
-$('logoutBtn').addEventListener('click',()=>signOut(auth));
+$('logoutBtn').addEventListener('click',async ()=>{ stopPresence(); await goOffline(); unwatchPresence(); signOut(auth); });
 
 onAuthStateChanged(auth, async (fbUser)=>{
   teardownAllSubscriptions();
@@ -270,6 +270,7 @@ onAuthStateChanged(auth, async (fbUser)=>{
   $('authScreen').style.display='none';
   $('app').style.display='block';
   $('fab').style.display='flex';
+  startPresence();
   subscribePersonalTasks(fbUser.uid);
   subscribeGroups(fbUser.uid);
   initNotifications();
@@ -282,7 +283,7 @@ onAuthStateChanged(auth, async (fbUser)=>{
 // ══════════════════════════════════
 function showPage(page, groupId){
   currentPage=page;
-  if(page!=='groupDetail') unsubscribeGroupChat();
+  if(page!=='groupDetail'){ unsubscribeGroupChat(); unwatchPresence(); }
   closeChatPanel();
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   $('groupDetail').classList.remove('active'); $('groupDetail').style.display='none';
@@ -928,9 +929,13 @@ async function renderGroupDetail(){
   // Members bar
   const memberDocs=await Promise.all((currentGroup.members||[]).map(getUserDoc));
   const membersBar=$('groupMembersBar');
-  membersBar.innerHTML=memberDocs.map(u=>
-    `<div class="member-avatar" title="${esc(u.username)}">${u.username[0].toUpperCase()}</div>`
-  ).join('');
+  membersBar.innerHTML=memberDocs.map(u=>{
+    const nm=u.displayName||u.username;
+    const st=u.photoURL?`background-image:url(${u.photoURL});background-size:cover;background-position:center;`:(u.avatarColor?`background:${u.avatarColor};`:'');
+    return `<div class="member-avatar" data-puid="${u.id}" data-pname="${esc(nm)}" title="${esc(nm)}" style="${st}">${u.photoURL?'':esc(nm[0].toUpperCase())}</div>`;
+  }).join('');
+  watchPresence(currentGroup.members||[]);
+  refreshPresenceDots();
   // Invite + copy-code buttons (built as one string — reassigning innerHTML twice would
   // destroy and recreate earlier nodes, silently dropping their listeners)
   const isOwner=currentGroup.ownerId===currentUser.id;
@@ -1315,6 +1320,53 @@ function applyAvatarPhoto(photoData){
   else { img.style.display='none'; init.style.display=''; }
 }
 
+// ── PRESENCE (online status) ──
+const ONLINE_MS=100000;
+const presence=new Map();      // uid -> lastSeen
+const presenceUnsubs=new Map();
+let hbTimer=null;
+const showsOnline=u=>u&&u.showOnline!==false;
+function isOnline(uid){
+  if(currentUser&&uid===currentUser.id) return showsOnline(currentUser);
+  const ls=presence.get(uid); return !!ls&&Date.now()-ls<ONLINE_MS;
+}
+function beat(){
+  if(!currentUser||!showsOnline(currentUser)) return;
+  updateDoc(doc(db,'users',currentUser.id),{lastSeen:Date.now()}).catch(()=>{});
+}
+function startPresence(){
+  stopPresence();
+  if(!showsOnline(currentUser)) return;
+  beat(); hbTimer=setInterval(beat,30000);
+}
+function stopPresence(){ if(hbTimer){ clearInterval(hbTimer); hbTimer=null; } }
+function goOffline(){
+  if(!currentUser) return Promise.resolve();
+  return updateDoc(doc(db,'users',currentUser.id),{lastSeen:0}).catch(()=>{});
+}
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') beat(); });
+function refreshPresenceDots(){
+  document.querySelectorAll('[data-puid]').forEach(el=>{
+    const on=isOnline(el.dataset.puid);
+    el.classList.toggle('online',on);
+    const base=el.dataset.pname||'';
+    if(base) el.title=base+(on?' · '+t('Online'):'');
+  });
+}
+function watchPresence(uids){
+  const want=new Set(uids.filter(u=>!currentUser||u!==currentUser.id));
+  for(const [uid,un] of presenceUnsubs){ if(!want.has(uid)){ un(); presenceUnsubs.delete(uid); presence.delete(uid); } }
+  want.forEach(uid=>{
+    if(presenceUnsubs.has(uid)) return;
+    presenceUnsubs.set(uid,onSnapshot(doc(db,'users',uid),snap=>{
+      if(snap.exists()){ presence.set(uid,snap.data().lastSeen||0); }
+      refreshPresenceDots();
+    }));
+  });
+}
+function unwatchPresence(){ presenceUnsubs.forEach(un=>un()); presenceUnsubs.clear(); presence.clear(); }
+setInterval(refreshPresenceDots,30000);
+
 function updateSidebarUser(){
   if(!currentUser) return;
   const name=currentUser.displayName||currentUser.username;
@@ -1329,6 +1381,8 @@ function updateSidebarUser(){
     $('userAvatar').style.background=color;
     $('userAvatar').textContent=name[0].toUpperCase();
   }
+  $('userAvatar').dataset.puid=currentUser.id; $('userAvatar').dataset.pname='';
+  refreshPresenceDots();
   $('userName').textContent=name;
   $('userEmail').textContent=currentUser.bio?currentUser.bio.slice(0,40)+(currentUser.bio.length>40?'…':''):currentUser.email;
 }
@@ -1344,6 +1398,7 @@ function openProfileModal(){
   $('profileDisplayEmail').textContent=currentUser.email;
   $('pName').value=name;
   $('pBio').value=currentUser.bio||'';
+  $('pShowOnline').checked=showsOnline(currentUser);
   $('pOldPw').value=''; $('pNewPw').value=''; $('pConfirmPw').value='';
   $('pPwMsg').textContent='';
   $('pwSection').style.display='none';
@@ -1445,8 +1500,10 @@ $('profileSave').addEventListener('click',async ()=>{
     }
   }
 
-  await setDoc(doc(db,'users',currentUser.id),{displayName,avatarColor,bio,photoURL},{merge:true});
-  Object.assign(currentUser,{displayName,avatarColor,bio,photoURL});
+  const showOnline=$('pShowOnline').checked;
+  await setDoc(doc(db,'users',currentUser.id),{displayName,avatarColor,bio,photoURL,showOnline,...(showOnline?{}:{lastSeen:0})},{merge:true});
+  Object.assign(currentUser,{displayName,avatarColor,bio,photoURL,showOnline});
+  if(showOnline) startPresence(); else stopPresence();
   userCache.set(currentUser.id,currentUser);
   updateSidebarUser();
   if(!oldPw&&!newPw&&!confirmPw) closeProfileModal();

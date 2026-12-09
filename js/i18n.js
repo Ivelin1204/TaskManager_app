@@ -38,6 +38,7 @@ const DICT = {
 'Write a comment...':'Напиши коментар...','Post':'Публикувай','Comments':'Коментари','Task completed — comments are closed.':'Задачата е изпълнена — коментарите са затворени.','User':'Потребител','Unknown':'Неизвестен',
 // notifications
 'Due today':'За днес','Due Today':'За днес','Due tomorrow':'За утре','Due Tomorrow':'За утре',
+'Online':'На линия',"Show when I'm online":'Показвай, когато съм на линия',
 // profile
 'My Profile':'Моят профил','Upload photo':'Качи снимка','Display Name':'Име за показване','Your display name':'Твоето име','Bio':'За мен','A short bio about yourself…':'Кратко описание за теб…',
 'Current Password':'Текуща парола','New Password':'Нова парола','Confirm New Password':'Потвърди новата парола','Change Password':'Смяна на парола','Enter current password':'Въведи текущата парола','Repeat new password':'Повтори новата парола',

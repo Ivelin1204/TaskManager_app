@@ -667,7 +667,11 @@ function renderOverview(){
 
 // quick add
 let quickToday=false;
-$('ovQuickToday').addEventListener('click',()=>{ quickToday=!quickToday; $('ovQuickToday').classList.toggle('on',quickToday); $('ovQuickToday').setAttribute('aria-pressed',quickToday); });
+$('ovQuickToday').addEventListener('click',()=>{
+  quickToday=!quickToday; const b=$('ovQuickToday');
+  b.classList.toggle('on',quickToday); b.setAttribute('aria-pressed',quickToday);
+  b.classList.remove('pop'); void b.offsetWidth; if(quickToday) b.classList.add('pop');
+});
 $('ovQuick').addEventListener('submit',async e=>{
   e.preventDefault();
   const title=$('ovQuickInput').value.trim(); if(!title||!currentUser) return;

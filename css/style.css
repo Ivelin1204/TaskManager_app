@@ -775,3 +775,5 @@ body.lobby .nav-item.active:hover{background:rgba(255,255,255,.07);color:var(--t
 .pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:none;background:none;color:var(--text-dim);cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:10px;transition:color .15s,background .15s;}
 .pw-eye:hover{color:var(--text);background:var(--bg-soft);} .pw-eye.on{color:var(--coral);}
 .pw-eye svg{width:18px;height:18px;}
+/* intro: no blur box behind the flying logo */
+body.intro .auth-box{-webkit-backdrop-filter:none;backdrop-filter:none;}

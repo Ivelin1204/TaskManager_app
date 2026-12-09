@@ -258,7 +258,7 @@ $('logoutBtn').addEventListener('click',()=>signOut(auth));
 onAuthStateChanged(auth, async (fbUser)=>{
   teardownAllSubscriptions();
   if(!fbUser){
-    document.body.classList.remove('lobby'); setSidebarCollapsed(sbCollapsedPref());
+    document.body.classList.remove('lobby','lobby-open'); setSidebarCollapsed(sbCollapsedPref());
     currentUser=null; tasks=[]; myGroups=[];
     $('app').style.display='none'; $('fab').style.display='none';
     $('authScreen').style.display='flex';
@@ -351,19 +351,29 @@ function enterLobby(){
 }
 function exitLobby(){
   if(!document.body.classList.contains('lobby')) return;
+  clearTimeout(lobbyTimer);
   setSidebarCollapsed(false);
-  document.body.classList.remove('lobby');
+  document.body.classList.remove('lobby','lobby-open');
 }
-let lobbyHover=null;
+let lobbyTimer=null;
+const lobbyOn = ()=>document.body.classList.contains('lobby');
+function lobbyOpen(open){
+  document.body.classList.toggle('lobby-open',open);
+  setSidebarCollapsed(!open);
+}
 $('sidebar').addEventListener('mouseenter',()=>{
-  if(!document.body.classList.contains('lobby')) return;
-  clearTimeout(lobbyHover); lobbyHover=setTimeout(exitLobby,150);   // hovering the rail opens the menu
+  if(!lobbyOn()) return;
+  clearTimeout(lobbyTimer); lobbyTimer=setTimeout(()=>lobbyOpen(true),120);   // hover opens the menu, in place
 });
-$('sidebar').addEventListener('mouseleave',()=>clearTimeout(lobbyHover));
+$('sidebar').addEventListener('mouseleave',()=>{
+  if(!lobbyOn()) return;
+  clearTimeout(lobbyTimer); lobbyTimer=setTimeout(()=>lobbyOpen(false),250);
+});
 $('sidebar').addEventListener('click',e=>{
-  if(!document.body.classList.contains('lobby')) return;
-  exitLobby();
-  if(e.target.closest('#sbToggle')){ e.stopPropagation(); e.preventDefault(); }   // first click only opens the menu
+  if(!lobbyOn()) return;
+  if(!document.body.classList.contains('lobby-open')){ lobbyOpen(true); e.stopPropagation(); e.preventDefault(); return; }  // touch: first tap opens
+  if(e.target.closest('.nav-item,.group-nav-item,#userCard')&&!e.target.closest('#logoutBtn')) exitLobby();   // choosing something goes to the page
+  else { e.stopPropagation(); e.preventDefault(); }
 },true);
 
 $('sidebarBackdrop').addEventListener('click', closeSidebar);

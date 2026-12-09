@@ -821,3 +821,9 @@ body.intro .auth-box{-webkit-backdrop-filter:none;backdrop-filter:none;}
 .group-nav-item{font-size:11.5px;font-weight:500;}
 .user-name{font-size:12px;font-weight:600;}
 .theme-btn{font-size:11.5px;font-weight:500;}
+
+/* group page: fill the remaining height of the floating main card (old 100vh-61px rule overflowed it) */
+.group-detail.active{flex:1 1 auto;height:auto;min-height:0;}
+.group-tasks-panel{min-height:0;}
+.group-chat-panel{min-height:0;}
+.chat-messages{min-height:0;}

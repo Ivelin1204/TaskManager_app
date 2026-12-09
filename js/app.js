@@ -826,7 +826,7 @@ document.querySelector('.rich-toolbar').addEventListener('mousedown', e=>{
 });
 
 $('addTaskBtn')&&$('addTaskBtn').addEventListener('click',()=>openTaskModal(null));
-$('fab').addEventListener('click',()=>{ currentPage==='myTasks'?openTaskModal(null):currentPage==='groupDetail'?openTaskModal(null,currentGroup?.id):null; });
+$('fab').addEventListener('click',()=>{ (currentPage==='myTasks'||currentPage==='overview')?openTaskModal(null):currentPage==='groupDetail'?openTaskModal(null,currentGroup?.id):null; });
 
 // ══════════════════════════════════
 //  GROUPS

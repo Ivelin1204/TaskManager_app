@@ -560,7 +560,7 @@ function renderTaskList(){
   const container=$('taskList');
   container.className='task-list'+(viewMode==='grid'?' grid-mode':'');
   if(!list.length){
-    container.innerHTML=`<div class="empty"><div class="icon">${svgIcon(ICONS.fileText,32)}</div><div style="font-family:Manrope,sans-serif;font-size:15px;font-weight:600;margin-bottom:4px">No tasks found</div><div>Try adjusting filters or add a new task.</div></div>`;
+    container.innerHTML=`<div class="empty"><div class="icon">${svgIcon(ICONS.fileText,32)}</div><div style="font-family:Unbounded,sans-serif;font-size:15px;font-weight:600;margin-bottom:4px">No tasks found</div><div>Try adjusting filters or add a new task.</div></div>`;
     return;
   }
   container.innerHTML=list.map((t,i)=>`
@@ -746,7 +746,7 @@ let calendarViewMonth = new Date();
 function renderCalView(){
   const y=calendarViewMonth.getFullYear(), m=calendarViewMonth.getMonth();
   $('calViewTitle').textContent=MONTHS[m]+' '+y;
-  $('calViewWeekdays').innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div style="text-align:center;font-size:11px;font-family:'Manrope',sans-serif;font-weight:700;color:var(--text-faint);text-transform:uppercase">${d}</div>`).join('');
+  $('calViewWeekdays').innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div style="text-align:center;font-size:11px;font-family:'Unbounded',sans-serif;font-weight:700;color:var(--text-faint);text-transform:uppercase">${d}</div>`).join('');
   let off=new Date(y,m,1).getDay()-1; if(off<0)off=6;
   const dim=new Date(y,m+1,0).getDate();
   const prev=new Date(y,m,0).getDate();
@@ -847,7 +847,7 @@ async function openTaskModal(task, groupId){
       const cur=$('fAssign').value;
       panel.innerHTML=members.map(m=>`
         <div class="cs-option${m.id===cur?' sel':''}" data-val="${esc(m.id)}" style="gap:10px;">
-          <div style="width:26px;height:26px;border-radius:50%;background:${m.color||'var(--border)'};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;font-family:'Manrope',sans-serif;color:${m.color?'#1A1410':'var(--text-dim)'};flex-shrink:0;">${m.initials}</div>
+          <div style="width:26px;height:26px;border-radius:50%;background:${m.color||'var(--border)'};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;font-family:'Unbounded',sans-serif;color:${m.color?'#1A1410':'var(--text-dim)'};flex-shrink:0;">${m.initials}</div>
           <span>${esc(m.label)}</span>
         </div>`).join('');
       panel.querySelectorAll('.cs-option').forEach(opt=>{
@@ -1053,7 +1053,7 @@ async function renderGroupTasks(){
   const gt=getGroupTasks(currentGroup.id).filter(t=>!q||t.title.toLowerCase().includes(q));
   const container=$('groupTaskList');
   if(!gt.length){
-    container.innerHTML=`<div class="empty"><div class="icon">${svgIcon(ICONS.clipboard,32)}</div><div style="font-family:Manrope,sans-serif;font-size:14px;font-weight:600;margin-bottom:4px">No group tasks yet</div><div>Add the first task for this group.</div></div>`;
+    container.innerHTML=`<div class="empty"><div class="icon">${svgIcon(ICONS.clipboard,32)}</div><div style="font-family:Unbounded,sans-serif;font-size:14px;font-weight:600;margin-bottom:4px">No group tasks yet</div><div>Add the first task for this group.</div></div>`;
     return;
   }
   const assigneeIds=[...new Set(gt.map(t=>t.assignedTo).filter(a=>a&&a!=='all'))];

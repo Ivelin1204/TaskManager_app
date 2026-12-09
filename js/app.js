@@ -354,6 +354,12 @@ function exitLobby(){
   setSidebarCollapsed(false);
   document.body.classList.remove('lobby');
 }
+let lobbyHover=null;
+$('sidebar').addEventListener('mouseenter',()=>{
+  if(!document.body.classList.contains('lobby')) return;
+  clearTimeout(lobbyHover); lobbyHover=setTimeout(exitLobby,150);   // hovering the rail opens the menu
+});
+$('sidebar').addEventListener('mouseleave',()=>clearTimeout(lobbyHover));
 $('sidebar').addEventListener('click',e=>{
   if(!document.body.classList.contains('lobby')) return;
   exitLobby();

@@ -361,6 +361,11 @@ function lobbyOpen(open){
   document.body.classList.toggle('lobby-open',open);
   setSidebarCollapsed(!open);
 }
+document.querySelector('.sidebar-brand').addEventListener('click',()=>{   // logo -> back to the centered rail
+  if(lobbyOn()||!lobbyOK()) return;
+  document.body.classList.remove('lobby-open');
+  enterLobby();
+});
 $('sidebar').addEventListener('mouseenter',()=>{
   if(!lobbyOn()) return;
   clearTimeout(lobbyTimer); lobbyTimer=setTimeout(()=>lobbyOpen(true),120);   // hover opens the menu, in place

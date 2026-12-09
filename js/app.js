@@ -932,7 +932,7 @@ async function renderGroupDetail(){
   membersBar.innerHTML=memberDocs.map(u=>{
     const nm=u.displayName||u.username;
     const st=u.photoURL?`background-image:url(${u.photoURL});background-size:cover;background-position:center;`:(u.avatarColor?`background:${u.avatarColor};`:'');
-    return `<div class="member-avatar" data-puid="${u.id}" data-pname="${esc(nm)}" title="${esc(nm)}" style="${st}">${u.photoURL?'':esc(nm[0].toUpperCase())}</div>`;
+    return `<div class="member-avatar" data-puid="${u.id}" data-pname="${esc(nm)}" style="${st}">${u.photoURL?'':esc(nm[0].toUpperCase())}</div>`;
   }).join('');
   watchPresence(currentGroup.members||[]);
   refreshPresenceDots();
@@ -1328,11 +1328,25 @@ let hbTimer=null;
 const showsOnline=u=>u&&u.showOnline!==false;
 function isOnline(uid){
   if(currentUser&&uid===currentUser.id) return showsOnline(currentUser);
-  const ls=presence.get(uid); return !!ls&&Date.now()-ls<ONLINE_MS;
+  const p=presence.get(uid); return !!p&&!p.off&&!p.hide&&!!p.ls&&Date.now()-p.ls<ONLINE_MS;
+}
+function statusText(uid){
+  if(isOnline(uid)) return 'Online';
+  const p=presence.get(uid);
+  if(!p||p.hide||!p.ls) return 'Offline';
+  const now=new Date(), d=new Date(p.ls), m=Math.floor((now-d)/60000);
+  const hm=d.toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'});
+  if(m<2) return 'Last seen just now';
+  if(m<60) return `Last seen ${m} min ago`;
+  const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();
+  const dd=Math.round((day(now)-day(d))/864e5);
+  if(dd===0) return `Last seen today at ${hm}`;
+  if(dd===1) return `Last seen yesterday at ${hm}`;
+  return `Last seen ${d.toLocaleDateString(LOC(),{month:'short',day:'numeric'})}, ${hm}`;
 }
 function beat(){
   if(!currentUser||!showsOnline(currentUser)) return;
-  updateDoc(doc(db,'users',currentUser.id),{lastSeen:Date.now()}).catch(()=>{});
+  updateDoc(doc(db,'users',currentUser.id),{lastSeen:Date.now(),offline:false}).catch(()=>{});
 }
 function startPresence(){
   stopPresence();
@@ -1342,15 +1356,15 @@ function startPresence(){
 function stopPresence(){ if(hbTimer){ clearInterval(hbTimer); hbTimer=null; } }
 function goOffline(){
   if(!currentUser) return Promise.resolve();
-  return updateDoc(doc(db,'users',currentUser.id),{lastSeen:0}).catch(()=>{});
+  return updateDoc(doc(db,'users',currentUser.id),{offline:true}).catch(()=>{});
 }
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') beat(); });
 function refreshPresenceDots(){
   document.querySelectorAll('[data-puid]').forEach(el=>{
-    const on=isOnline(el.dataset.puid);
-    el.classList.toggle('online',on);
+    const uid=el.dataset.puid;
+    el.classList.toggle('online',isOnline(uid));
     const base=el.dataset.pname||'';
-    if(base) el.title=base+(on?' · '+t('Online'):'');
+    if(base) el.dataset.tip=base+' · '+t(statusText(uid));
   });
 }
 function watchPresence(uids){
@@ -1359,7 +1373,7 @@ function watchPresence(uids){
   want.forEach(uid=>{
     if(presenceUnsubs.has(uid)) return;
     presenceUnsubs.set(uid,onSnapshot(doc(db,'users',uid),snap=>{
-      if(snap.exists()){ presence.set(uid,snap.data().lastSeen||0); }
+      if(snap.exists()){ const d=snap.data(); presence.set(uid,{ls:d.lastSeen||0,off:!!d.offline,hide:d.showOnline===false}); }
       refreshPresenceDots();
     }));
   });
@@ -1501,7 +1515,7 @@ $('profileSave').addEventListener('click',async ()=>{
   }
 
   const showOnline=$('pShowOnline').checked;
-  await setDoc(doc(db,'users',currentUser.id),{displayName,avatarColor,bio,photoURL,showOnline,...(showOnline?{}:{lastSeen:0})},{merge:true});
+  await setDoc(doc(db,'users',currentUser.id),{displayName,avatarColor,bio,photoURL,showOnline,...(showOnline?{}:{offline:true})},{merge:true});
   Object.assign(currentUser,{displayName,avatarColor,bio,photoURL,showOnline});
   if(showOnline) startPresence(); else stopPresence();
   userCache.set(currentUser.id,currentUser);

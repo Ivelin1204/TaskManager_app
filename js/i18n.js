@@ -38,7 +38,7 @@ const DICT = {
 'Write a comment...':'Напиши коментар...','Post':'Публикувай','Comments':'Коментари','Task completed — comments are closed.':'Задачата е изпълнена — коментарите са затворени.','User':'Потребител','Unknown':'Неизвестен',
 // notifications
 'Due today':'За днес','Due Today':'За днес','Due tomorrow':'За утре','Due Tomorrow':'За утре',
-'Online':'На линия',"Show when I'm online":'Показвай, когато съм на линия',
+'Online':'На линия','Offline':'Извън линия','Last seen just now':'Последно на линия: току-що',"Show when I'm online":'Показвай, когато съм на линия',
 // profile
 'My Profile':'Моят профил','Upload photo':'Качи снимка','Display Name':'Име за показване','Your display name':'Твоето име','Bio':'За мен','A short bio about yourself…':'Кратко описание за теб…',
 'Current Password':'Текуща парола','New Password':'Нова парола','Confirm New Password':'Потвърди новата парола','Change Password':'Смяна на парола','Enter current password':'Въведи текущата парола','Repeat new password':'Повтори новата парола',
@@ -50,6 +50,10 @@ const MON_BG=['януари','февруари','март','април','май'
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 const pl=(n,one,many)=>n===1?one:many;
 const PATTERNS=[
+ [/^Last seen (\d+) min ago$/,(m)=>`Последно на линия: преди ${m[1]} мин`],
+ [/^Last seen today at (.+)$/,(m)=>`Последно на линия: днес в ${m[1]}`],
+ [/^Last seen yesterday at (.+)$/,(m)=>`Последно на линия: вчера в ${m[1]}`],
+ [/^Last seen (.+)$/,(m)=>`Последно на линия: ${m[1]}`],
  [/^(\d+) members?$/,(m)=>`${m[1]} ${pl(+m[1],'член','членове')}`],
  [/^(\d+) tasks?$/,(m)=>`${m[1]} ${pl(+m[1],'задача','задачи')}`],
  [/^(\d+) tasks? · (\d+) done · (\d+) members?$/,(m)=>`${m[1]} ${pl(+m[1],'задача','задачи')} · ${m[2]} изпълнени · ${m[3]} ${pl(+m[3],'член','членове')}`],

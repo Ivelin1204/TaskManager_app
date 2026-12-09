@@ -764,3 +764,7 @@ body.lobby .nav-item.active:hover{background:rgba(255,255,255,.07);color:var(--t
 /* members: grey dot when offline, green when online */
 .member-avatar[data-puid]::after{content:'';position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:#8B8E97;border:2px solid var(--pop);}
 .member-avatar[data-puid].online::after{background:#34D058;animation:presPulse 2.4s ease-out infinite;}
+
+/* member hover tooltip */
+.member-avatar[data-tip]:hover::before{content:attr(data-tip);position:absolute;top:calc(100% + 10px);left:0;background:var(--pop);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:6px 10px;font:500 12px 'Inter',sans-serif;white-space:nowrap;z-index:60;box-shadow:var(--shadow);pointer-events:none;animation:tipIn .15s ease;}
+@keyframes tipIn{from{opacity:0;transform:translateY(-3px);}}

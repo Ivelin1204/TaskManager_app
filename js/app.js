@@ -334,6 +334,29 @@ $('backToGroups').addEventListener('click',()=>showPage('groups'));
 function openSidebar(){ $('sidebar').classList.add('open'); $('sidebarBackdrop').classList.add('open'); }
 function closeSidebar(){ $('sidebar').classList.remove('open'); $('sidebarBackdrop').classList.remove('open'); }
 $('mobileMenuBtn').addEventListener('click', openSidebar);
+// ── Show / hide password (eye button on every password field) ──
+(function(){
+  const EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 19c-7 0-11-7-11-7a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+  document.querySelectorAll('input[type="password"]').forEach(inp=>{
+    const wrap=document.createElement('div'); wrap.className='pw-wrap';
+    inp.parentNode.insertBefore(wrap,inp); wrap.appendChild(inp);
+    const btn=document.createElement('button');
+    btn.type='button'; btn.className='pw-eye'; btn.tabIndex=-1;
+    btn.innerHTML=EYE; btn.title='Show password'; btn.setAttribute('aria-label','Show password');
+    btn.addEventListener('mousedown',e=>e.preventDefault());
+    btn.addEventListener('click',()=>{
+      const show=inp.type==='password';
+      inp.type=show?'text':'password';
+      btn.innerHTML=show?OFF:EYE;
+      const label=show?'Hide password':'Show password';
+      btn.title=label; btn.setAttribute('aria-label',label);
+      btn.classList.toggle('on',show);
+    });
+    wrap.appendChild(btn);
+  });
+})();
+
 // Sidebar: collapsible rail + "lobby" (centered rail shown right after login)
 const sbCollapsedPref = ()=>{ try{ return localStorage.getItem('lr-sidebar')==='collapsed'; }catch(e){ return false; } };
 function setSidebarCollapsed(col){

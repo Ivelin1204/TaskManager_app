@@ -768,3 +768,10 @@ body.lobby .nav-item.active:hover{background:rgba(255,255,255,.07);color:var(--t
 /* member hover tooltip */
 .member-avatar[data-tip]:hover::before{content:attr(data-tip);position:absolute;top:calc(100% + 10px);left:0;background:var(--pop);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:6px 10px;font:500 12px 'Inter',sans-serif;white-space:nowrap;z-index:60;box-shadow:var(--shadow);pointer-events:none;animation:tipIn .15s ease;}
 @keyframes tipIn{from{opacity:0;transform:translateY(-3px);}}
+
+/* password eye */
+.pw-wrap{position:relative;display:block;}
+.pw-wrap input{padding-right:44px!important;}
+.pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:none;background:none;color:var(--text-dim);cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:10px;transition:color .15s,background .15s;}
+.pw-eye:hover{color:var(--text);background:var(--bg-soft);} .pw-eye.on{color:var(--coral);}
+.pw-eye svg{width:18px;height:18px;}

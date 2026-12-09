@@ -9,6 +9,7 @@ const DICT = {
 'Sign out':'Изход','Please fill all fields.':'Моля, попълни всички полета.','Invalid username or password.':'Грешно потребителско име или парола.',
 'Password must be at least 6 characters.':'Паролата трябва да е поне 6 символа.','Username can only contain letters, numbers and underscores.':'Потребителското име може да съдържа само букви, цифри и долна черта.',
 'Username already taken.':'Потребителското име е заето.','Registration failed.':'Регистрацията не успя.',
+'Show password':'Покажи паролата','Hide password':'Скрий паролата',
 // nav
 'Menu':'Меню','Overview':'Общ преглед','My Tasks':'Моите задачи','Groups':'Групи','My Groups':'Моите групи','My groups':'Моите групи','No groups yet':'Още няма групи',
 'Dark mode':'Тъмна тема','Light mode':'Светла тема','Notifications':'Известия','Clear all':'Изчисти всички',

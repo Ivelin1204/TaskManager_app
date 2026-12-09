@@ -294,7 +294,9 @@ function showPage(page, groupId){
     $('pageOverview').classList.add('active');
     $('navOverview').classList.add('active');
     $('topbarTitle').textContent='Overview';
+    ovEnter=true;
     renderOverview();
+    playOverviewIntro();
   } else if(page==='myTasks'){
     $('pageMyTasks').classList.add('active');
     $('navMyTasks').classList.add('active');
@@ -517,6 +519,13 @@ function renderAll(){
   if(currentPage==='overview') renderOverview();
 }
 
+let ovEnter=false;
+function playOverviewIntro(){
+  const pg=$('pageOverview');
+  pg.classList.remove('anim'); void pg.offsetWidth;
+  pg.querySelectorAll('.ov-hero,.ov-ringcard,.ov-card').forEach((el,i)=>el.style.setProperty('--i',i));
+  pg.classList.add('anim');
+}
 function renderOverview(){
   if(!currentUser) return;
   const all=getAllMyTasks();
@@ -536,11 +545,13 @@ function renderOverview(){
   // progress ring
   const C=2*Math.PI*52, arc=$('ovRingArc');
   arc.style.strokeDasharray=C; arc.style.strokeDashoffset=C*(1-prog/100);
-  $('ovRingPct').textContent=prog+'%';
+  if(ovEnter) animNum($('ovRingPct'),prog,'%',1300); else $('ovRingPct').textContent=prog+'%';
+  const legendAnim=ovEnter; ovEnter=false;
   $('ovLegend').innerHTML=
     `<div><i style="background:var(--teal)"></i><span>Completed</span><b>${done}</b></div>`+
     `<div><i style="background:var(--amber)"></i><span>Pending</span><b>${pending}</b></div>`+
     `<div><i style="background:#EF4444"></i><span>Overdue</span><b>${overdue.length}</b></div>`;
+  if(legendAnim) $('ovLegend').querySelectorAll('b').forEach(b=>animNum(b,+b.textContent,'',1100));
 
   // next 7 days bars
   const days=[...Array(7)].map((_,i)=>{ const d=new Date(Date.now()+i*864e5); return {iso:d.toISOString().slice(0,10),label:d.toLocaleDateString(LOC(),{weekday:'short'}),n:0}; });

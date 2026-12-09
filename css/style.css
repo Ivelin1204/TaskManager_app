@@ -732,3 +732,19 @@ body.intro.intro-land .sidebar-brand .mark,body.intro.intro-land .auth-logo .mar
 body.lobby .nav-item.active:not(:hover),body.lobby .group-nav-item.active:not(:hover){background:transparent;border-color:transparent;box-shadow:none;color:var(--text-dim);font-weight:500;}
 body.lobby .nav-item.active:not(:hover) svg{color:inherit;}
 body.lobby .nav-item.active:hover{background:rgba(255,255,255,.07);color:var(--text);}
+
+/* Overview entrance animation */
+@keyframes ovIn{from{opacity:0;transform:translateY(18px) scale(.985);}to{opacity:1;transform:none;}}
+@keyframes ovGrowY{from{transform:scaleY(0);}to{transform:scaleY(1);}}
+@keyframes ovGrowX{from{transform:scaleX(0);}to{transform:scaleX(1);}}
+@keyframes ovRing{from{stroke-dashoffset:326.73;}}
+@keyframes ovRise{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+.page.anim .ov-hero,.page.anim .ov-ringcard,.page.anim .ov-card{animation:ovIn .7s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(var(--i,0)*80ms);}
+.page.anim .ov-day .bar i{transform-origin:bottom;animation:ovGrowY .8s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(.35s + var(--i,0)*0s);}
+.page.anim .ov-day:nth-child(2) .bar i{animation-delay:.42s;} .page.anim .ov-day:nth-child(3) .bar i{animation-delay:.49s;} .page.anim .ov-day:nth-child(4) .bar i{animation-delay:.56s;}
+.page.anim .ov-day:nth-child(5) .bar i{animation-delay:.63s;} .page.anim .ov-day:nth-child(6) .bar i{animation-delay:.7s;} .page.anim .ov-day:nth-child(7) .bar i{animation-delay:.77s;}
+.page.anim .ov-hbar .trk i,.page.anim .ov-group .ov-bar i{transform-origin:left;animation:ovGrowX .9s cubic-bezier(.22,1,.36,1) .5s both;}
+.page.anim .ov-ring .arc{animation:ovRing 1.3s cubic-bezier(.22,1,.36,1) .15s both;}
+.page.anim .ov-row,.page.anim .ov-group{animation:ovRise .5s ease both;animation-delay:.55s;}
+.page.anim .ov-row:nth-child(2){animation-delay:.62s;} .page.anim .ov-row:nth-child(3){animation-delay:.69s;} .page.anim .ov-row:nth-child(n+4){animation-delay:.76s;}
+@media(prefers-reduced-motion:reduce){.page.anim *{animation:none!important;}}

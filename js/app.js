@@ -238,18 +238,17 @@ function showAuthPanel(which){   // 'login' | 'reset'
   $('loginForm').style.display=which==='login'?'':'none';
   $('resetForm').style.display=which==='reset'?'':'none';
   document.querySelector('.auth-tabs').style.display=which==='reset'?'none':'';
-  if(which==='reset'){ $('resetEmail').value=$('loginUsername').value.includes('@')?$('loginUsername').value.trim():''; $('resetMsg').textContent=''; setTimeout(()=>$('resetEmail').focus(),50); }
+  if(which==='reset'){ $('resetEmail').value=$('loginUsername').value.includes('@')?$('loginUsername').value.trim():''; $('resetMsg').textContent=''; $('resetForm').classList.remove('sent'); setTimeout(()=>$('resetEmail').focus(),50); }
 }
 $('forgotLink').addEventListener('click',()=>showAuthPanel('reset'));
 $('resetBack').addEventListener('click',()=>showAuthPanel('login'));
 $('resetBtn').addEventListener('click',async ()=>{
   const email=$('resetEmail').value.trim(), msg=$('resetMsg');
-  msg.style.color='var(--coral)';
   if(!email||!email.includes('@')){ msg.textContent='Enter a valid email.'; return; }
   $('resetBtn').disabled=true;
   try{
     await sendPasswordResetEmail(auth,email);
-    msg.style.color='var(--teal)'; msg.textContent='If an account exists for this email, a reset link has been sent. Check your inbox (and spam).';
+    msg.textContent=''; $('resetSentTo').textContent=email; $('resetForm').classList.add('sent');
   }catch(err){
     msg.textContent = err.code==='auth/invalid-email' ? 'Enter a valid email.' : err.code==='auth/too-many-requests' ? 'Too many attempts. Try again later.' : 'Could not send the email. Try again.';
   }

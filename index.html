@@ -27,7 +27,7 @@
   if((window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)||!logo.animate){ sp.parentNode.removeChild(sp); return; }
   body.classList.add('intro');
   var start=Date.now(), flown=false;
-  logo.animate([{opacity:0,transform:'scale(.88)'},{opacity:1,transform:'scale(1)'}],{duration:900,easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'});
+  logo.animate([{opacity:0,transform:'scale(.88)'},{opacity:1,transform:'scale(1)'}],{duration:550,easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'});
   function fly(){
     if(flown) return; flown=true;
     var r=mark.getBoundingClientRect();
@@ -50,7 +50,7 @@
     var as=document.getElementById('authScreen');
     var ready=!!as&&as.style.display!=='';
     var el=Date.now()-start;
-    if((ready&&el>1700)||el>4500) fly(); else setTimeout(wait,100);
+    if((ready&&el>1000)||el>4500) fly(); else setTimeout(wait,100);
   },100);
   setTimeout(function(){ if(sp.parentNode) sp.parentNode.removeChild(sp); body.classList.remove('intro'); },9000);
 })();

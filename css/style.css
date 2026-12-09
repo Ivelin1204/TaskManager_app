@@ -571,17 +571,20 @@ display:flex;flex-direction:column;background:var(--card);
 .sp-text{font-family:'Outfit',sans-serif;font-size:40px;font-weight:800;letter-spacing:.04em;color:var(--text);}
 
 /* While the intro runs only the (real) logo mark exists; everything else fades in after it lands */
-.sidebar{transition:transform .25s ease,background .7s ease,border-color .7s ease;}
-.sidebar-top{transition:border-color .7s ease;}
+.sidebar{transition:transform .25s ease,background 1.1s ease,border-color 1.1s ease;}
+.sidebar-top{transition:border-color 1.1s ease;}
 .sidebar-brand>div:not(.mark),.sidebar-top>:not(.sidebar-brand),.sidebar-nav,.sidebar-bottom,.main-content,#fab,
-.auth-box>:not(.auth-logo),.auth-logo>div:not(.mark),.auth-lang{transition:opacity .7s ease;}
-.auth-box{transition:background .7s ease,border-color .7s ease,box-shadow .7s ease;}
-.sidebar-top>:not(.sidebar-brand){transition-delay:.12s;}
-.sidebar-nav{transition-delay:.22s;} .sidebar-bottom{transition-delay:.3s;} .main-content{transition-delay:.3s;} #fab,.auth-box>:not(.auth-logo){transition-delay:.25s;}
+.auth-box>:not(.auth-logo),.auth-logo>div:not(.mark),.auth-lang{transition:opacity 1.1s cubic-bezier(.33,0,.2,1),transform 1.1s cubic-bezier(.22,1,.36,1);}
+.auth-box{transition:background 1.1s ease,border-color 1.1s ease,box-shadow 1.1s ease;}
+.sidebar-top>:not(.sidebar-brand){transition-delay:.15s;}
+.sidebar-nav{transition-delay:.3s;} .sidebar-bottom{transition-delay:.45s;} .main-content{transition-delay:.4s;} #fab,.auth-box>:not(.auth-logo){transition-delay:.35s;}
+.sidebar-top>:not(.sidebar-brand),.sidebar-nav,.sidebar-bottom,.main-content,#fab,.auth-box>:not(.auth-logo){transition-property:opacity,transform;}
 body.intro .sidebar{background:transparent;border-color:transparent;}
 body.intro .sidebar-top{border-color:transparent;}
 body.intro .sidebar-brand>div:not(.mark),body.intro .sidebar-top>:not(.sidebar-brand),body.intro .sidebar-nav,body.intro .sidebar-bottom,
 body.intro .main-content,body.intro #fab,body.intro .auth-box>:not(.auth-logo),body.intro .auth-logo>div:not(.mark),body.intro .auth-lang{opacity:0;}
+body.intro .sidebar-top>:not(.sidebar-brand),body.intro .sidebar-nav,body.intro .sidebar-bottom,body.intro .auth-box>:not(.auth-logo){transform:translateY(8px);}
+body.intro .main-content{transform:translateY(12px);}
 body.intro .auth-box{background:transparent;border-color:transparent;box-shadow:none;}
 body.intro .sidebar-brand .mark,body.intro .auth-logo .mark{opacity:0;}
 body.intro.intro-land .sidebar-brand .mark,body.intro.intro-land .auth-logo .mark{opacity:1;}

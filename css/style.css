@@ -761,3 +761,6 @@ body.lobby .nav-item.active:hover{background:rgba(255,255,255,.07);color:var(--t
 .pf-switch input:checked+.sw{background:rgba(52,208,88,.25);border-color:#34D058;}
 .pf-switch input:checked+.sw::after{transform:translateX(16px);background:#34D058;}
 .pf-switch input:focus-visible+.sw{outline:2px solid var(--coral);outline-offset:2px;}
+/* members: grey dot when offline, green when online */
+.member-avatar[data-puid]::after{content:'';position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:#8B8E97;border:2px solid var(--pop);}
+.member-avatar[data-puid].online::after{background:#34D058;animation:presPulse 2.4s ease-out infinite;}

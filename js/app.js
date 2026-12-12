@@ -408,7 +408,7 @@ $('sbToggle').addEventListener('click',()=>{
   try{ localStorage.setItem('lr-sidebar',col?'collapsed':'expanded'); }catch(e){}
   setSidebarCollapsed(col);
 });
-const lobbyOK = ()=>window.matchMedia('(min-width:769px)').matches;
+const lobbyOK = ()=>true;   // desktop and phone
 function enterLobby(){
   if(!lobbyOK()) return;
   document.body.classList.add('lobby');
@@ -417,8 +417,11 @@ function enterLobby(){
 function exitLobby(){
   if(!document.body.classList.contains('lobby')) return;
   clearTimeout(lobbyTimer);
-  setSidebarCollapsed(false);
-  document.body.classList.remove('lobby','lobby-open');
+  const doExit=()=>{ setSidebarCollapsed(false); document.body.classList.remove('lobby','lobby-open'); };
+  if(window.matchMedia('(max-width:768px)').matches){   // phone: the rail fades out, then the page shows (menu becomes the slide-in drawer)
+    const sb=$('sidebar'); sb.classList.add('sb-leaving');
+    setTimeout(()=>{ doExit(); closeSidebar(); requestAnimationFrame(()=>requestAnimationFrame(()=>sb.classList.remove('sb-leaving'))); },180);
+  } else doExit();
 }
 let lobbyTimer=null;
 const lobbyOn = ()=>document.body.classList.contains('lobby');
@@ -428,6 +431,7 @@ function lobbyOpen(open){
 }
 document.querySelector('.sidebar-brand').addEventListener('click',()=>{   // logo -> back to the centered rail
   if(lobbyOn()||!lobbyOK()) return;
+  closeSidebar();
   document.body.classList.remove('lobby-open');
   enterLobby();
 });
@@ -448,6 +452,9 @@ $('sidebar').addEventListener('click',e=>{
 },true);
 
 $('sidebarBackdrop').addEventListener('click', closeSidebar);
+document.addEventListener('click',e=>{   // tap/click outside the open lobby menu folds it back to the rail
+  if(lobbyOn()&&document.body.classList.contains('lobby-open')&&!e.target.closest('#sidebar')) lobbyOpen(false);
+});
 
 function openChatPanel(){ $('groupChatPanel').classList.add('open'); $('chatBackdrop').classList.add('open'); }
 function closeChatPanel(){ $('groupChatPanel').classList.remove('open'); $('chatBackdrop').classList.remove('open'); }

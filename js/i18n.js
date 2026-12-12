@@ -17,6 +17,13 @@ const DICT = {
 'If an account exists for this email, a reset link has been sent. Check your inbox (and spam).':'Ако има акаунт с този имейл, изпратихме линк за възстановяване. Провери пощата си (и спама).',
 'Too many attempts. Try again later.':'Твърде много опити. Опитай по-късно.','Could not send the email. Try again.':'Неуспешно изпращане. Опитай пак.','This email is already registered.':'Този имейл вече е регистриран.','Check your email':'Провери имейла си',
 // nav
+'Tools':'Инструменти','Focus':'Фокус','Statistics':'Статистика','All':'Всички','Personal':'Лични','Group':'Група',
+'Add task for this day':'Добави задача за този ден','No tasks':'Няма задачи','Nothing planned for this day.':'Нищо не е планирано за този ден.','Complete':'Изпълни','Previous month':'Предишен месец','Next month':'Следващ месец',
+'Short break':'Кратка почивка','Long break':'Дълга почивка','Break':'Почивка','Start':'Старт','Pause':'Пауза','Resume':'Продължи','Reset':'Нулирай','Skip':'Пропусни',
+'Working on':'Работиш по','Mark done':'Готово','Pick a task to work on (optional)':'Избери задача, по която да работиш (по желание)','minutes focused':'минути фокус','sessions':'сесии','Work on':'Работи по','Durations':'Продължителност','min':'мин','Less':'По-малко','More':'Повече','No pending tasks.':'Няма чакащи задачи.',
+'Session done — time for a break':'Сесията приключи — време за почивка','Break over':'Почивката свърши','Ready for the next focus session?':'Готов ли си за следващата сесия?',
+'day':'ден','days':'дни','Current streak':'Поредни дни','Done this week':'Изпълнени тази седмица','Completion rate':'Процент изпълнени','Focus this week':'Фокус тази седмица',
+'Activity · last 20 weeks':'Активност · последните 20 седмици','Completed per week':'Изпълнени по седмици','Focus · last 7 days':'Фокус · последните 7 дни','By priority':'По приоритет','Personal vs groups':'Лични и групови','Same as last week':'Колкото миналата седмица',
 'Menu':'Меню','Overview':'Общ преглед','My Tasks':'Моите задачи','Groups':'Групи','My Groups':'Моите групи','My groups':'Моите групи','No groups yet':'Още няма групи',
 'Dark mode':'Тъмна тема','Light mode':'Светла тема','Notifications':'Известия','Clear all':'Изчисти всички',
 // overview
@@ -57,6 +64,11 @@ const MON_BG=['януари','февруари','март','април','май'
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 const pl=(n,one,many)=>n===1?one:many;
 const PATTERNS=[
+ [/^Best: (\d+) days?$/,(m)=>`Най-добро: ${m[1]} ${pl(+m[1],'ден','дни')}`],
+ [/^([+-]\d+) vs last week$/,(m)=>`${m[1]} спрямо миналата седмица`],
+ [/^(\d+) of (\d+) tasks$/,(m)=>`${m[1]} от ${m[2]} задачи`],
+ [/^(\d+) sessions?$/,(m)=>`${m[1]} ${pl(+m[1],'сесия','сесии')}`],
+ [/^(\d+) tasks? completed$/,(m)=>`${m[1]} ${pl(+m[1],'изпълнена задача','изпълнени задачи')}`],
  [/^Confirm (.+) to enable password reset and email sign-in$/,(m)=>`Потвърди ${m[1]}, за да включиш възстановяване на парола и вход с имейл`],
  [/^Last seen (\d+) min ago$/,(m)=>`Последно на линия: преди ${m[1]} мин`],
  [/^Last seen today at (.+)$/,(m)=>`Последно на линия: днес в ${m[1]}`],
@@ -84,7 +96,7 @@ function tr(str){
 let lang='en';
 try{ lang=localStorage.getItem('lr-lang')==='bg'?'bg':'en'; }catch(e){}
 
-const SKIP='script,style,textarea,input,[data-no-i18n],.task-title,.task-desc-preview,.ov-title,.cmt-text,.bubble,.user-name,.user-email,.chip.cat,.group-card-name,.ov-group b,.group-nav-item span,.cmt-head b,.member-avatar,[contenteditable]';
+const SKIP='script,style,textarea,input,[data-no-i18n],.pc-chip,.pc-row-title,.pc-src.g,.fc-task-name,.task-title,.task-desc-preview,.ov-title,.cmt-text,.bubble,.user-name,.user-email,.chip.cat,.group-card-name,.ov-group b,.group-nav-item span,.cmt-head b,.member-avatar,[contenteditable]';
 const ATTRS=['placeholder','title','aria-label'];
 const textOrig=new WeakMap(), textSet=new WeakMap();
 let busy=false;

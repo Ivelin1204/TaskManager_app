@@ -6,7 +6,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, getDocs,
-  collection, query, where, orderBy, onSnapshot, arrayUnion, arrayRemove, writeBatch
+  collection, query, where, orderBy, onSnapshot, arrayUnion, arrayRemove, writeBatch, increment
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -342,6 +342,27 @@ function showPage(page, groupId){
     $('topbarTitle').textContent='My Tasks';
     renderAll();
     playStatsIntro();
+  } else if(page==='calendar'){
+    $('pageCalendar').classList.add('active');
+    $('navCalendar').classList.add('active');
+    $('topbarTitle').textContent='Calendar';
+    renderCalendarPage();
+    playPageIntro('pageCalendar');
+  } else if(page==='focus'){
+    $('pageFocus').classList.add('active');
+    $('navFocus').classList.add('active');
+    $('topbarTitle').textContent='Focus';
+    $('fab').style.display='none';
+    fcRender();
+    playPageIntro('pageFocus');
+  } else if(page==='stats'){
+    $('pageStats').classList.add('active');
+    $('navStats').classList.add('active');
+    $('topbarTitle').textContent='Statistics';
+    $('fab').style.display='none';
+    ['stStreak','stWeek','stRate','stFocus'].forEach(id=>{ $(id).dataset.val='0'; $(id).textContent='0'; });
+    renderStatsPage();
+    playPageIntro('pageStats');
   } else if(page==='groups'){
     $('pageGroups').classList.add('active');
     $('navGroups').classList.add('active');
@@ -365,6 +386,9 @@ function showPage(page, groupId){
 $('navOverview').addEventListener('click',()=>showPage('overview'));
 $('navMyTasks').addEventListener('click',()=>showPage('myTasks'));
 $('navGroups').addEventListener('click',()=>showPage('groups'));
+$('navCalendar').addEventListener('click',()=>showPage('calendar'));
+$('navFocus').addEventListener('click',()=>showPage('focus'));
+$('navStats').addEventListener('click',()=>showPage('stats'));
 $('backToGroups').addEventListener('click',()=>showPage('groups'));
 
 // ══════════════════════════════════
@@ -446,7 +470,7 @@ $('sidebar').addEventListener('mouseleave',()=>{
 $('sidebar').addEventListener('click',e=>{
   if(!lobbyOn()) return;
   if(!document.body.classList.contains('lobby-open')){ lobbyOpen(true); e.stopPropagation(); e.preventDefault(); return; }  // touch: first tap opens
-  if(e.target.closest('.lang-sw,#themeBtn,#logoutBtn')) return;   // language, theme and sign-out work right in the centered menu
+  if(e.target.closest('.lang-sw,#themeBtn,#logoutBtn,#groupsFold')) return;   // language, theme and sign-out work right in the centered menu
   if(e.target.closest('.nav-item,.group-nav-item,#userCard')) exitLobby();   // choosing something goes to the page
   else { e.stopPropagation(); e.preventDefault(); }
 },true);
@@ -603,6 +627,9 @@ function renderAll(){
   else renderTaskList();
   renderNotifPanel();
   if(currentPage==='overview') renderOverview();
+  else if(currentPage==='calendar') renderCalendarPage();
+  else if(currentPage==='stats') renderStatsPage();
+  else if(currentPage==='focus') fcRender();
 }
 
 let ovEnter=false;
@@ -701,8 +728,7 @@ $('taskList').addEventListener('click', async e=>{
   const action=btn.dataset.action;
 
   if(action==='toggle'&&task){
-    if(task._groupId) await updateDoc(doc(db,'groups',task._groupId,'tasks',id),{completed:!task.completed});
-    else await updateDoc(doc(db,'users',currentUser.id,'tasks',id),{completed:!task.completed});
+    await setTaskDone(task,!task.completed);
   }
   else if(action==='more'){
     const wrap=btn.closest('.task-actions-wrap');
@@ -926,7 +952,7 @@ document.querySelector('.rich-toolbar').addEventListener('mousedown', e=>{
 });
 
 $('addTaskBtn')&&$('addTaskBtn').addEventListener('click',()=>openTaskModal(null));
-$('fab').addEventListener('click',()=>{ (currentPage==='myTasks'||currentPage==='overview')?openTaskModal(null):currentPage==='groupDetail'?openTaskModal(null,currentGroup?.id):null; });
+$('fab').addEventListener('click',()=>{ currentPage==='calendar'?pcAddTask():(currentPage==='myTasks'||currentPage==='overview')?openTaskModal(null):currentPage==='groupDetail'?openTaskModal(null,currentGroup?.id):null; });
 
 // ══════════════════════════════════
 //  GROUPS
@@ -938,6 +964,7 @@ function renderGroupsSidebar(){
   const list=$('groupsNavList');
   const empty=$('groupsNavEmpty');
   empty.style.display=myGroups.length?'none':'';
+  const fcnt=$('groupsFoldCount'); if(fcnt) fcnt.textContent=myGroups.length||'';
   list.innerHTML=myGroups.map(g=>`
     <button class="group-nav-item${currentGroup&&currentGroup.id===g.id?' active':''}" data-gid="${g.id}">
       <span style="display:inline-flex;">${groupIconSvg(g.emoji||'👥',14)}</span>
@@ -1139,7 +1166,7 @@ $('groupTaskList').addEventListener('click',async e=>{
   const action=btn.dataset.action;
   const task=getGroupTasks(currentGroup.id).find(t=>t.id===id);
 
-  if(action==='gtoggle'&&task) await updateDoc(doc(db,'groups',currentGroup.id,'tasks',id),{completed:!task.completed});
+  if(action==='gtoggle'&&task) await updateDoc(doc(db,'groups',currentGroup.id,'tasks',id),{completed:!task.completed,completedAt:!task.completed?Date.now():null});
   else if(action==='more'){
     const wrap=btn.closest('.task-actions-wrap');
     const isOpen=wrap.classList.contains('open');
@@ -1627,6 +1654,318 @@ $('profileSave').addEventListener('click',async ()=>{
   updateSidebarUser();
   if(!oldPw&&!newPw&&!confirmPw) closeProfileModal();
 });
+
+// ══════════════════════════════════
+//  SIDEBAR: collapsible "My Groups"
+// ══════════════════════════════════
+(function(){
+  const btn=$('groupsFold'), body=$('groupsFoldBody');
+  const cnt=document.createElement('em'); cnt.className='fold-count'; cnt.id='groupsFoldCount'; btn.insertBefore(cnt,btn.querySelector('.fold-chev'));
+  const set=(open,save)=>{
+    btn.setAttribute('aria-expanded',open); btn.classList.toggle('folded',!open); body.classList.toggle('folded',!open);
+    if(save) try{ localStorage.setItem('lr-groups-fold',open?'open':'closed'); }catch(e){}
+  };
+  let open=true; try{ open=localStorage.getItem('lr-groups-fold')!=='closed'; }catch(e){}
+  set(open,false);
+  btn.addEventListener('click',()=>set(btn.getAttribute('aria-expanded')!=='true',true));
+})();
+
+const lISO = d => toISO(d.getFullYear(),d.getMonth(),d.getDate());
+async function setTaskDone(t,done){
+  const ref=t._groupId?doc(db,'groups',t._groupId,'tasks',t.id):doc(db,'users',currentUser.id,'tasks',t.id);
+  await updateDoc(ref,{completed:done,completedAt:done?Date.now():null});
+}
+function findAnyTask(id,gid){
+  if(gid){ const g=myGroups.find(x=>x.id===gid); const t=getGroupTasks(gid).find(x=>x.id===id); return t?{...t,_groupId:gid,_fromGroup:g?g.name:''}:null; }
+  return tasks.find(x=>x.id===id)||null;
+}
+// Replays the card entrance on a page, then drops the class so live updates don't re-animate
+const introTimers={};
+function playPageIntro(id){
+  const pg=$(id); clearTimeout(introTimers[id]);
+  pg.classList.remove('anim'); void pg.offsetWidth;
+  pg.querySelectorAll('.ov-card').forEach((el,i)=>el.style.setProperty('--i',i));
+  pg.classList.add('anim');
+  introTimers[id]=setTimeout(()=>pg.classList.remove('anim'),2200);
+}
+
+// ══════════════════════════════════
+//  CALENDAR PAGE
+// ══════════════════════════════════
+let pcMonth=new Date(); pcMonth.setDate(1);
+let pcSel=lISO(new Date());
+let pcFilter='all';
+const CHECK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+function pcTasks(){
+  const gt=getMyGroups().flatMap(g=>getGroupTasks(g.id).map(t=>({...t,_fromGroup:g.name,_groupId:g.id})));
+  const all=[...tasks,...gt];
+  return pcFilter==='personal'?all.filter(t=>!t._groupId):pcFilter==='groups'?all.filter(t=>t._groupId):all;
+}
+function renderCalendarPage(){
+  if(!currentUser) return;
+  const y=pcMonth.getFullYear(), m=pcMonth.getMonth();
+  $('pcTitle').textContent=MONTHS[m]+' '+y;
+  $('pcWeekdays').innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div>${d}</div>`).join('');
+  const map={};
+  pcTasks().forEach(t=>{ if(t.due) (map[t.due]=map[t.due]||[]).push(t); });
+  Object.values(map).forEach(a=>a.sort((a,b)=>(a.completed-b.completed)||(pRank[a.priority]-pRank[b.priority])));
+  let off=new Date(y,m,1).getDay()-1; if(off<0) off=6;
+  const weeks=Math.ceil((off+new Date(y,m+1,0).getDate())/7);
+  const td=lISO(new Date());
+  let html='';
+  for(let i=0;i<weeks*7;i++){
+    const d=new Date(y,m,1-off+i), iso=lISO(d), list=map[iso]||[];
+    const cls=['pc-cell']; if(d.getMonth()!==m)cls.push('muted'); if(iso===td)cls.push('today'); if(iso===pcSel)cls.push('sel'); if(list.length)cls.push('has');
+    const od=t=>!t.completed&&iso<td;
+    const vis=list.slice(0,3), extra=list.length-vis.length;
+    html+=`<div class="${cls.join(' ')}" data-iso="${iso}">
+      <div class="pc-num">${d.getDate()}</div>
+      <div class="pc-chips">${vis.map(t=>`<div class="pc-chip ${t._groupId?'g':'p'}${t.completed?' done':''}${od(t)?' od':''}" data-id="${t.id}" data-gid="${t._groupId||''}" title="${esc(t.title)}"><b class="pr-${t.priority}"></b>${esc(t.title)}</div>`).join('')}${extra>0?`<div class="pc-more">+${extra}</div>`:''}</div>
+      <div class="pc-dots">${list.slice(0,4).map(t=>`<i class="${od(t)?'o':t._groupId?'g':'p'}${t.completed?' done':''}"></i>`).join('')}</div>
+    </div>`;
+  }
+  $('pcGrid').innerHTML=html;
+  // side panel: selected day
+  const sd=new Date(pcSel+'T00:00:00'), list=map[pcSel]||[], n=list.length;
+  $('pcSideDate').textContent=sd.toLocaleDateString(LOC(),{weekday:'long',day:'numeric',month:'long'});
+  $('pcSideSub').textContent=n?`${n} task${n!==1?'s':''}`:'No tasks';
+  $('pcDayList').innerHTML=n?list.map(t=>`<div class="pc-row${t.completed?' done':''}" data-id="${t.id}" data-gid="${t._groupId||''}">
+      <button type="button" class="pc-check" data-act="toggle" aria-label="Complete">${CHECK_SVG}</button>
+      <div class="pc-row-main" data-act="open">
+        <div class="pc-row-title">${esc(t.title)}</div>
+        <div class="pc-row-meta"><span class="pc-src ${t._groupId?'g':'p'}">${t._groupId?esc(t._fromGroup):'Personal'}</span><span class="pc-prio p-${t.priority}">${t.priority.charAt(0).toUpperCase()+t.priority.slice(1)}</span></div>
+      </div></div>`).join('')
+    :`<div class="pc-empty">Nothing planned for this day.</div>`;
+}
+$('pcGrid').addEventListener('click',e=>{
+  const chip=e.target.closest('.pc-chip');
+  if(chip){ const t=findAnyTask(chip.dataset.id,chip.dataset.gid); if(t) openTaskModal(t,t._groupId||null); return; }
+  const cell=e.target.closest('.pc-cell'); if(!cell) return;
+  pcSel=cell.dataset.iso;
+  const d=new Date(pcSel+'T00:00:00');
+  if(d.getMonth()!==pcMonth.getMonth()) pcMonth=new Date(d.getFullYear(),d.getMonth(),1);
+  renderCalendarPage();
+  if(window.matchMedia('(max-width:900px)').matches) document.querySelector('.pc-side').scrollIntoView({behavior:'smooth',block:'start'});
+});
+$('pcDayList').addEventListener('click',async e=>{
+  const row=e.target.closest('.pc-row'); if(!row) return;
+  const t=findAnyTask(row.dataset.id,row.dataset.gid); if(!t) return;
+  const act=e.target.closest('[data-act]')?.dataset.act;
+  if(act==='toggle'){ row.classList.toggle('done'); try{ await setTaskDone(t,!t.completed); }catch(err){ row.classList.toggle('done'); console.error(err); } }
+  else if(act==='open') openTaskModal(t,t._groupId||null);
+});
+const pcShift=k=>{ pcMonth=new Date(pcMonth.getFullYear(),pcMonth.getMonth()+k,1); const g=$('pcGrid'); g.classList.remove('slide-l','slide-r'); void g.offsetWidth; g.classList.add(k>0?'slide-l':'slide-r'); renderCalendarPage(); };
+$('pcPrev').addEventListener('click',()=>pcShift(-1));
+$('pcNext').addEventListener('click',()=>pcShift(1));
+$('pcToday').addEventListener('click',()=>{ const n=new Date(); pcMonth=new Date(n.getFullYear(),n.getMonth(),1); pcSel=lISO(n); renderCalendarPage(); });
+$('pcFilter').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-f]'); if(!b) return;
+  pcFilter=b.dataset.f; $('pcFilter').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); renderCalendarPage();
+});
+async function pcAddTask(){ await openTaskModal(null); setDueDate(pcSel); }
+$('pcAdd').addEventListener('click',pcAddTask);
+
+// ══════════════════════════════════
+//  FOCUS (Pomodoro)
+// ══════════════════════════════════
+const FC_KEY='lr-focus', FC_DEF={focus:25,short:5,long:15}, FC_MAX={focus:120,short:30,long:60};
+let fc={mode:'focus',running:false,endAt:0,remaining:null,taskId:null,taskGid:null,cycle:0,dur:{...FC_DEF}};
+try{ const s=JSON.parse(localStorage.getItem(FC_KEY)||'null'); if(s) fc={...fc,...s,dur:{...FC_DEF,...(s.dur||{})}}; }catch(e){}
+const fcTotal=()=>fc.dur[fc.mode]*60000;
+if(fc.remaining==null) fc.remaining=fcTotal();
+const fcSave=()=>{ try{ localStorage.setItem(FC_KEY,JSON.stringify(fc)); }catch(e){} };
+const fcLeft=()=>fc.running?Math.max(0,fc.endAt-Date.now()):fc.remaining;
+const mmss=ms=>{ const s=Math.ceil(ms/1000); return pad(Math.floor(s/60))+':'+pad(s%60); };
+const FC_TITLE=document.title;
+const FC_PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>';
+const FC_PAUSE='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1.2"/><rect x="14" y="4" width="4" height="16" rx="1.2"/></svg>';
+const FC_LABEL={focus:'Focus',short:'Short break',long:'Long break'};
+let fcAC=null;
+function fcUnlockAudio(){ try{ fcAC=fcAC||new (window.AudioContext||window.webkitAudioContext)(); if(fcAC.state==='suspended') fcAC.resume(); }catch(e){} }
+function fcChime(){
+  if(!fcAC) return; const now=fcAC.currentTime;
+  [[784,0],[988,.16],[1319,.32]].forEach(([f,dt])=>{ const o=fcAC.createOscillator(), g=fcAC.createGain();
+    o.type='sine'; o.frequency.value=f; g.gain.setValueAtTime(0,now+dt); g.gain.linearRampToValueAtTime(.16,now+dt+.02); g.gain.exponentialRampToValueAtTime(.001,now+dt+.9);
+    o.connect(g); g.connect(fcAC.destination); o.start(now+dt); o.stop(now+dt+1); });
+}
+function fcNotify(body){ try{ if(document.hidden&&'Notification' in window&&Notification.permission==='granted') new Notification('Ledger',{body}); }catch(e){} }
+function fcToggle(){
+  if(fc.running){ fc.remaining=fcLeft(); fc.running=false; }
+  else{
+    if(fc.remaining<=0) fc.remaining=fcTotal();
+    fc.endAt=Date.now()+fc.remaining; fc.running=true; fcUnlockAudio();
+    try{ if('Notification' in window&&Notification.permission==='default') Notification.requestPermission(); }catch(e){}
+  }
+  fcSave(); fcRender();
+  const b=$('fcStart'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+}
+function fcSetMode(m){ fc.mode=m; fc.running=false; fc.remaining=fcTotal(); fcSave(); fcRender(); }
+function fcNext(finishedFocus){
+  if(fc.mode==='focus'){ if(finishedFocus) fc.cycle++; fc.mode=(finishedFocus&&fc.cycle%4===0)?'long':'short'; }
+  else fc.mode='focus';
+  fc.running=false; fc.remaining=fcTotal(); fcSave(); fcRender();
+}
+async function fcLog(mins){
+  if(!currentUser) return;
+  const d=lISO(new Date());
+  currentUser.focusByDay={...(currentUser.focusByDay||{})}; currentUser.focusByDay[d]=(currentUser.focusByDay[d]||0)+mins;
+  currentUser.focusSess={...(currentUser.focusSess||{})}; currentUser.focusSess[d]=(currentUser.focusSess[d]||0)+1;
+  try{ await updateDoc(doc(db,'users',currentUser.id),{[`focusByDay.${d}`]:increment(mins),[`focusSess.${d}`]:increment(1)}); }catch(e){ console.warn('focus log',e); }
+  if(fc.taskId){
+    const ref=fc.taskGid?doc(db,'groups',fc.taskGid,'tasks',fc.taskId):doc(db,'users',currentUser.id,'tasks',fc.taskId);
+    try{ await updateDoc(ref,{focusMin:increment(mins)}); }catch(e){ console.warn('focus task',e); }
+  }
+  fcRender(); if(currentPage==='stats') renderStatsPage();
+}
+function fcFinish(){
+  const wasFocus=fc.mode==='focus', mins=fc.dur.focus;
+  fcChime();
+  if(wasFocus){
+    fcNext(true);
+    showToast('soon',ICONS.checkCircle,t('Focus'),t('Session done — time for a break'));
+    fcNotify(t('Session done — time for a break'));
+    fcLog(mins);
+  } else {
+    fcNext(false);
+    showToast('soon',ICONS.clock,t('Break over'),t('Ready for the next focus session?'));
+    fcNotify(t('Break over'));
+  }
+}
+function fcPaint(){
+  const left=fcLeft(), tot=fcTotal(), txt=mmss(left);
+  const nb=$('focusNavTime'), active=!!currentUser&&(fc.running||left<tot);
+  nb.style.display=active?'':'none'; if(nb.textContent!==txt) nb.textContent=txt;
+  nb.classList.toggle('paused',!fc.running); nb.classList.toggle('brk',fc.mode!=='focus');
+  const title=fc.running&&currentUser?`${txt} · ${t(FC_LABEL[fc.mode])} — Ledger`:FC_TITLE;
+  if(document.title!==title) document.title=title;
+  if(currentPage!=='focus') return;
+  $('fcTime').textContent=txt;
+  const C=2*Math.PI*104, arc=$('fcArc');
+  arc.style.strokeDasharray=C; arc.style.strokeDashoffset=C*(1-left/tot);
+}
+function fcRender(){
+  $('pageFocus').dataset.mode=fc.mode;
+  $('pageFocus').classList.toggle('running',fc.running);
+  $('fcModes').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===fc.mode));
+  $('fcLabel').textContent=FC_LABEL[fc.mode];
+  const left=fcLeft();
+  $('fcStartIco').innerHTML=fc.running?FC_PAUSE:FC_PLAY;
+  $('fcStartTxt').textContent=fc.running?'Pause':(left<fcTotal()?'Resume':'Start');
+  const k=fc.mode==='long'&&fc.cycle>0?4:fc.cycle%4;
+  $('fcDots').innerHTML=[0,1,2,3].map(i=>`<i class="${i<k?'on':''}"></i>`).join('');
+  // tasks
+  const pend=currentUser?getAllMyTasks().filter(x=>!x.completed).sort((a,b)=>((a.due||'9999')<(b.due||'9999')?-1:(a.due||'9999')>(b.due||'9999')?1:pRank[a.priority]-pRank[b.priority])):[];
+  const sel=fc.taskId?(findAnyTask(fc.taskId,fc.taskGid)):null;
+  if(fc.taskId&&(!sel||sel.completed)){ fc.taskId=null; fc.taskGid=null; fcSave(); }
+  const cur=fc.taskId?sel:null;
+  $('fcTaskLine').innerHTML=cur
+    ?`<span class="fc-tl-lbl">Working on</span><b class="fc-task-name">${esc(cur.title)}</b><button type="button" class="fc-tl-done" data-act="done">${CHECK_SVG}<span>Mark done</span></button>`
+    :`<span class="fc-tl-lbl">Pick a task to work on (optional)</span>`;
+  $('fcTaskList').innerHTML=pend.length?pend.slice(0,30).map(x=>{
+    const on=x.id===fc.taskId&&(x._groupId||null)===(fc.taskGid||null);
+    return `<button type="button" class="fc-trow${on?' on':''}" data-id="${x.id}" data-gid="${x._groupId||''}"><span class="fc-radio"></span><span class="fc-task-name">${esc(x.title)}</span>${x.focusMin?`<span class="fc-mins" data-no-i18n>${x.focusMin}′</span>`:''}</button>`;
+  }).join(''):`<div class="pc-empty">No pending tasks.</div>`;
+  // today
+  const d=lISO(new Date());
+  $('fcTodayMin').textContent=(currentUser?.focusByDay||{})[d]||0;
+  $('fcTodaySess').textContent=(currentUser?.focusSess||{})[d]||0;
+  $('fcDurs').innerHTML=['focus','short','long'].map(m=>`<div class="fc-dur"><span>${FC_LABEL[m]}</span><div class="fc-step"><button type="button" data-m="${m}" data-d="-1" aria-label="Less">−</button><b data-no-i18n>${fc.dur[m]}</b><em>min</em><button type="button" data-m="${m}" data-d="1" aria-label="More">+</button></div></div>`).join('');
+  fcPaint();
+}
+$('fcStart').addEventListener('click',fcToggle);
+$('fcReset').addEventListener('click',()=>{ fc.running=false; fc.remaining=fcTotal(); fcSave(); fcRender(); });
+$('fcSkip').addEventListener('click',()=>fcNext(false));
+$('fcModes').addEventListener('click',e=>{ const b=e.target.closest('button[data-m]'); if(b&&b.dataset.m!==fc.mode) fcSetMode(b.dataset.m); });
+$('fcTaskList').addEventListener('click',e=>{
+  const r=e.target.closest('.fc-trow'); if(!r) return;
+  const same=fc.taskId===r.dataset.id&&(fc.taskGid||'')===r.dataset.gid;
+  fc.taskId=same?null:r.dataset.id; fc.taskGid=same?null:(r.dataset.gid||null); fcSave(); fcRender();
+});
+$('fcTaskLine').addEventListener('click',async e=>{
+  if(!e.target.closest('[data-act="done"]')) return;
+  const tk=findAnyTask(fc.taskId,fc.taskGid); if(!tk) return;
+  fc.taskId=null; fc.taskGid=null; fcSave();
+  try{ await setTaskDone(tk,true); showToast('soon',ICONS.checkCircle,t('Completed'),tk.title); }catch(err){ console.error(err); }
+  fcRender();
+});
+$('fcDurs').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-m]'); if(!b) return;
+  const m=b.dataset.m, v=Math.min(FC_MAX[m],Math.max(1,fc.dur[m]+(+b.dataset.d)*(m==='focus'?5:1)));
+  const untouched=!fc.running&&fc.remaining===fcTotal();
+  fc.dur[m]=m==='focus'&&v>1&&v%5?Math.round(v/5)*5||1:v;
+  if(m===fc.mode&&untouched) fc.remaining=fcTotal();
+  fcSave(); fcRender();
+});
+document.addEventListener('keydown',e=>{
+  if(currentPage!=='focus'||e.code!=='Space'||e.target.closest('input,textarea,[contenteditable="true"],button,.overlay.open')) return;
+  e.preventDefault(); fcToggle();
+});
+setInterval(()=>{ if(fc.running&&fcLeft()<=0){ fc.running=false; fcFinish(); } else fcPaint(); },250);
+
+// ══════════════════════════════════
+//  STATISTICS
+// ══════════════════════════════════
+function doneISO(x){ if(!x.completed) return null; const ts=x.completedAt||x.createdAt; return ts?lISO(new Date(ts)):null; }
+function renderStatsPage(){
+  if(!currentUser) return;
+  const all=getAllMyTasks();
+  const byDay={}; all.forEach(x=>{ const d=doneISO(x); if(d) byDay[d]=(byDay[d]||0)+1; });
+  const now=new Date(); now.setHours(0,0,0,0);
+  const ago=k=>{ const d=new Date(now); d.setDate(d.getDate()-k); return d; };
+  const cnt=k=>byDay[lISO(ago(k))]||0;
+  // streaks
+  let streak=0, k=cnt(0)?0:1; while(cnt(k)){ streak++; k++; }
+  let best=0, run=0, prev=null;
+  Object.keys(byDay).sort().forEach(d=>{ const dt=new Date(d+'T00:00:00'); run=prev&&Math.round((dt-prev)/864e5)===1?run+1:1; best=Math.max(best,run); prev=dt; });
+  animNum($('stStreak'),streak,'',900);
+  $('stStreakU').textContent=streak===1?'day':'days';
+  $('stBest').textContent=`Best: ${best} day${best!==1?'s':''}`;
+  // this week vs last week (Mon-based)
+  const dow=(now.getDay()+6)%7;
+  let wk=0, lw=0; for(let i=0;i<=dow;i++) wk+=cnt(i); for(let i=dow+1;i<=dow+7;i++) lw+=cnt(i);
+  animNum($('stWeek'),wk,'',900);
+  const diff=wk-lw, wd=$('stWeekDelta');
+  wd.textContent=diff===0?'Same as last week':`${diff>0?'+':''}${diff} vs last week`;
+  wd.className='st-sub '+(diff>0?'up':diff<0?'down':'');
+  // completion rate
+  const done=all.filter(x=>x.completed).length, rate=all.length?Math.round(done/all.length*100):0;
+  animNum($('stRate'),rate,'',900);
+  $('stRateSub').textContent=`${done} of ${all.length} tasks`;
+  // focus this week
+  const fb=currentUser.focusByDay||{}, fs=currentUser.focusSess||{};
+  let fm=0, fsn=0; for(let i=0;i<=dow;i++){ const d=lISO(ago(i)); fm+=fb[d]||0; fsn+=fs[d]||0; }
+  animNum($('stFocus'),fm,'',900);
+  $('stFocusSub').textContent=`${fsn} session${fsn!==1?'s':''}`;
+  // heatmap: 20 weeks
+  const W=20, start=ago(dow+7*(W-1));
+  let cells='', months='', lastM=-1, total=0;
+  for(let w=0;w<W;w++){
+    const colStart=new Date(start); colStart.setDate(start.getDate()+w*7);
+    const mo=colStart.getMonth();
+    months+=`<span>${mo!==lastM?(LOC()==='bg-BG'?['яну','фев','мар','апр','май','юни','юли','авг','сеп','окт','ное','дек'][mo]:MONTHS[mo].slice(0,3)):''}</span>`; lastM=mo;
+    for(let r=0;r<7;r++){
+      const d=new Date(colStart); d.setDate(colStart.getDate()+r);
+      if(d>now){ cells+=`<i class="fut"></i>`; continue; }
+      const n=byDay[lISO(d)]||0; total+=n;
+      const lv=n===0?0:n===1?1:n===2?2:n<=4?3:4;
+      cells+=`<i class="l${lv}" style="--c:${w}" title="${t(`${n} task${n!==1?'s':''}`)} · ${d.toLocaleDateString(LOC(),{day:'numeric',month:'short'})}"></i>`;
+    }
+  }
+  $('stHeat').innerHTML=cells; $('stHeatMonths').innerHTML=months;
+  $('stHeatNote').textContent=`${total} task${total!==1?'s':''} completed`;
+  // bars helper
+  const bars=(rows,cur)=>{ const mx=Math.max(1,...rows.map(r=>r.v));
+    return rows.map((r,j)=>`<div class="st-bar${j===cur?' cur':''}" style="--j:${j}"><span class="v">${r.v||''}</span><div class="trk"><i style="height:${r.v?Math.max(6,r.v/mx*100):0}%"></i></div><span class="l">${r.l}</span></div>`).join(''); };
+  const weeks=[]; for(let w=7;w>=0;w--){ const s=ago(dow+7*w); let v=0; for(let i=0;i<7;i++){ const d=new Date(s); d.setDate(s.getDate()+i); v+=byDay[lISO(d)]||0; } weeks.push({v,l:s.toLocaleDateString(LOC(),{day:'numeric',month:'short'})}); }
+  $('stWeeks').innerHTML=bars(weeks,7);
+  const fdays=[]; for(let i=6;i>=0;i--){ const d=ago(i); fdays.push({v:fb[lISO(d)]||0,l:d.toLocaleDateString(LOC(),{weekday:'short'})}); }
+  $('stFocusDays').innerHTML=bars(fdays,6);
+  // breakdowns
+  const row=(label,cls,d,n)=>`<div class="st-row"><div class="st-row-h"><span><i class="${cls}"></i>${label}</span><b data-no-i18n>${d}/${n}</b></div><div class="st-trk"><i class="${cls}" style="width:${n?d/n*100:0}%"></i></div></div>`;
+  $('stPrio').innerHTML=[['high','High','c'],['medium','Medium','a'],['low','Low','t']].map(([p,l,c])=>{ const a=all.filter(x=>x.priority===p); return row(l,c,a.filter(x=>x.completed).length,a.length); }).join('');
+  const per=all.filter(x=>!x._groupId), grp=all.filter(x=>x._groupId);
+  $('stSplit').innerHTML=row('Personal','c',per.filter(x=>x.completed).length,per.length)+row('Groups','v',grp.filter(x=>x.completed).length,grp.length);
+}
 
 initTheme();
 })();

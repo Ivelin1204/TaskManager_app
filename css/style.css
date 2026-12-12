@@ -886,3 +886,10 @@ body.intro .auth-box{-webkit-backdrop-filter:none;backdrop-filter:none;}
 }
 .ov-today,.ov-add{min-height:46px;}
 @media(max-width:520px){.ov-quick input{flex:1 1 100%;}.ov-today,.ov-add{flex:1;}}
+
+/* Phones: text fields at 16px so iOS Safari doesn't zoom the page when the keyboard opens */
+@media (pointer:coarse),(max-width:768px){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),
+  textarea,select,[contenteditable="true"],.rich-content{font-size:16px !important;}
+  html{touch-action:manipulation;-webkit-text-size-adjust:100%;}
+}

@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23FF6B4A'/%3E%3Cstop offset='100%25' stop-color='%23F5B942'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Crect x='18' y='14' width='10' height='36' rx='3' fill='%231A1410'/%3E%3Crect x='18' y='40' width='28' height='10' rx='3' fill='%231A1410'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Outfit:wght@700;800&family=Syne:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261212e">
+<link rel="stylesheet" href="css/style.css?v=20261212f">
 </head>
 <body data-theme="dark">
 <div id="splash" data-no-i18n aria-hidden="true">
@@ -331,10 +331,30 @@
       <!-- PAGE: STATISTICS -->
       <div class="page" id="pageStats">
         <div class="st-tiles">
-          <div class="st-tile ov-card" style="--c:var(--coral)"><div class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></div><div class="st-val"><b id="stStreak">0</b><span id="stStreakU">days</span></div><div class="st-lbl">Current streak</div><div class="st-sub" id="stBest"></div></div>
-          <div class="st-tile ov-card" style="--c:var(--teal)"><div class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div><div class="st-val"><b id="stWeek">0</b></div><div class="st-lbl">Done this week</div><div class="st-sub" id="stWeekDelta"></div></div>
-          <div class="st-tile ov-card" style="--c:var(--violet)"><div class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 10 10H12z"/></svg></div><div class="st-val"><b id="stRate">0</b><span>%</span></div><div class="st-lbl">Completion rate</div><div class="st-sub" id="stRateSub"></div></div>
-          <div class="st-tile ov-card" style="--c:var(--amber)"><div class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg></div><div class="st-val"><b id="stFocus">0</b><span>min</span></div><div class="st-lbl">Focus this week</div><div class="st-sub" id="stFocusSub"></div></div>
+          <div class="st-tile ov-card" style="--c:var(--coral)">
+            <div class="st-top"><div class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></div><div class="st-lbl">Current streak</div></div>
+            <div class="st-val"><b id="stStreak">0</b><span id="stStreakU">days</span></div>
+            <div class="st-week" id="stStreakWeek"></div>
+            <div class="st-sub" id="stBest"></div>
+          </div>
+          <div class="st-tile ov-card" style="--c:var(--teal)">
+            <div class="st-top"><div class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div><div class="st-lbl">Done this week</div><span class="st-pill" id="stWeekDelta" title="vs last week" data-no-i18n></span></div>
+            <div class="st-val"><b id="stWeek">0</b></div>
+            <div class="st-cmp" id="stCmp"></div>
+          </div>
+          <div class="st-tile ov-card" style="--c:var(--violet)">
+            <div class="st-top"><div class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 10 10H12z"/></svg></div><div class="st-lbl">Completion rate</div></div>
+            <div class="st-rate">
+              <div><div class="st-val"><b id="stRate">0</b><span>%</span></div><div class="st-sub" id="stRateSub"></div></div>
+              <svg class="st-ring" viewBox="0 0 64 64"><circle class="trk" cx="32" cy="32" r="26"/><circle class="arc" id="stRateArc" cx="32" cy="32" r="26"/></svg>
+            </div>
+          </div>
+          <div class="st-tile ov-card" style="--c:var(--amber)">
+            <div class="st-top"><div class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg></div><div class="st-lbl">Focus this week</div></div>
+            <div class="st-val"><b id="stFocus">0</b><span>min</span></div>
+            <div class="st-mbars" id="stFocusMini"></div>
+            <div class="st-sub" id="stFocusSub"></div>
+          </div>
         </div>
         <div class="st-grid">
           <section class="ov-card st-span"><h3>Activity · last 20 weeks</h3><div class="st-heat-wrap" id="stHeatWrap"><div class="st-heat-months" id="stHeatMonths"></div><div class="st-heat" id="stHeat"></div></div>
@@ -568,8 +588,8 @@
   </div>
 </div>
 
-<script src="js/i18n.js?v=20261212e"></script>
-<script type="module" src="js/app.js?v=20261212e"></script>
+<script src="js/i18n.js?v=20261212f"></script>
+<script type="module" src="js/app.js?v=20261212f"></script>
 
 </body>
 </html>

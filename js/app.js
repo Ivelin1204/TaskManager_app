@@ -1919,22 +1919,34 @@ function renderStatsPage(){
   Object.keys(byDay).sort().forEach(d=>{ const dt=new Date(d+'T00:00:00'); run=prev&&Math.round((dt-prev)/864e5)===1?run+1:1; best=Math.max(best,run); prev=dt; });
   animNum($('stStreak'),streak,'',900);
   $('stStreakU').textContent=streak===1?'day':'days';
-  $('stBest').textContent=`Best: ${best} day${best!==1?'s':''}`;
-  // this week vs last week (Mon-based)
+  $('stBest').textContent=streak||best?`Best: ${best} day${best!==1?'s':''}`:'Complete a task today to start a streak';
   const dow=(now.getDay()+6)%7;
+  // this week Mon..Sun, one square per day
+  $('stStreakWeek').innerHTML=[0,1,2,3,4,5,6].map(i=>{
+    const d=ago(dow-i), fut=i>dow, on=!fut&&byDay[lISO(d)];
+    return `<span class="${on?'on':''}${i===dow?' today':''}${fut?' fut':''}" style="--j:${i}"><i>${on?CHECK_SVG:''}</i>${d.toLocaleDateString(LOC(),{weekday:'narrow'})}</span>`;
+  }).join('');
+  // this week vs last week (Mon-based)
   let wk=0, lw=0; for(let i=0;i<=dow;i++) wk+=cnt(i); for(let i=dow+1;i<=dow+7;i++) lw+=cnt(i);
   animNum($('stWeek'),wk,'',900);
   const diff=wk-lw, wd=$('stWeekDelta');
-  wd.textContent=diff===0?'Same as last week':`${diff>0?'+':''}${diff} vs last week`;
-  wd.className='st-sub '+(diff>0?'up':diff<0?'down':'');
+  wd.textContent=diff===0?'=':(diff>0?'+':'−')+Math.abs(diff);
+  wd.className='st-pill '+(diff>0?'up':diff<0?'down':'');
+  const mx=Math.max(1,wk,lw);
+  $('stCmp').innerHTML=[['This week',wk,'cur'],['Last week',lw,'']].map(([l,v,c])=>`<div class="st-cmp-row ${c}"><span>${l}</span><div class="trk"><i style="width:${v/mx*100}%"></i></div><b>${v}</b></div>`).join('');
   // completion rate
   const done=all.filter(x=>x.completed).length, rate=all.length?Math.round(done/all.length*100):0;
   animNum($('stRate'),rate,'',900);
   $('stRateSub').textContent=`${done} of ${all.length} tasks`;
+  const RC=2*Math.PI*26, ra=$('stRateArc'); ra.style.strokeDasharray=RC; ra.style.strokeDashoffset=RC*(1-rate/100);
   // focus this week
   const fb=currentUser.focusByDay||{}, fs=currentUser.focusSess||{};
-  let fm=0, fsn=0; for(let i=0;i<=dow;i++){ const d=lISO(ago(i)); fm+=fb[d]||0; fsn+=fs[d]||0; }
-  animNum($('stFocus'),fm,'',900);
+  let fm=0, fsn=0; const fdW=[];
+  for(let i=0;i<7;i++){ const d=lISO(ago(dow-i)); const v=i<=dow?(fb[d]||0):0; fdW.push(v); if(i<=dow){ fm+=v; fsn+=fs[d]||0; } }
+  if(fm>=60){ $('stFocus').dataset.val=fm; $('stFocus').textContent=`${Math.floor(fm/60)}${LOC()==='bg-BG'?'ч':'h'} ${fm%60}`; }
+  else animNum($('stFocus'),fm,'',900);
+  const fmx=Math.max(1,...fdW);
+  $('stFocusMini').innerHTML=fdW.map((v,i)=>`<i class="${v?'has':''}${i===dow?' cur':''}${i>dow?' fut':''}" style="--j:${i};height:${v?Math.max(14,v/fmx*100):10}%" title="${v} min"></i>`).join('');
   $('stFocusSub').textContent=`${fsn} session${fsn!==1?'s':''}`;
   // heatmap: 20 weeks
   const W=20, start=ago(dow+7*(W-1));

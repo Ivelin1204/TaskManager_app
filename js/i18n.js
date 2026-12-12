@@ -23,7 +23,7 @@ const DICT = {
 'Working on':'Работиш по','Mark done':'Готово','Pick a task to work on (optional)':'Избери задача, по която да работиш (по желание)','minutes focused':'минути фокус','sessions':'сесии','Work on':'Работи по','Durations':'Продължителност','min':'мин','Less':'По-малко','More':'Повече','No pending tasks.':'Няма чакащи задачи.',
 'Session done — time for a break':'Сесията приключи — време за почивка','Break over':'Почивката свърши','Ready for the next focus session?':'Готов ли си за следващата сесия?',
 'day':'ден','days':'дни','Current streak':'Поредни дни','Done this week':'Изпълнени тази седмица','Completion rate':'Процент изпълнени','Focus this week':'Фокус тази седмица',
-'Activity · last 20 weeks':'Активност · последните 20 седмици','Completed per week':'Изпълнени по седмици','Focus · last 7 days':'Фокус · последните 7 дни','By priority':'По приоритет','Personal vs groups':'Лични и групови','Same as last week':'Колкото миналата седмица',
+'Activity · last 20 weeks':'Активност · последните 20 седмици','Completed per week':'Изпълнени по седмици','Focus · last 7 days':'Фокус · последните 7 дни','By priority':'По приоритет','Personal vs groups':'Лични и групови','Same as last week':'Колкото миналата седмица','This week':'Тази седмица','Last week':'Миналата седмица','Complete a task today to start a streak':'Изпълни задача днес, за да започнеш поредица','vs last week':'спрямо миналата седмица',
 'Menu':'Меню','Overview':'Общ преглед','My Tasks':'Моите задачи','Groups':'Групи','My Groups':'Моите групи','My groups':'Моите групи','No groups yet':'Още няма групи',
 'Dark mode':'Тъмна тема','Light mode':'Светла тема','Notifications':'Известия','Clear all':'Изчисти всички',
 // overview

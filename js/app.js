@@ -205,8 +205,25 @@ function initTheme(){
   const s=localStorage.getItem('lr-theme');
   applyTheme(s||(window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'));
 }
+// Theme switch: the new theme spreads out from the toggle like an ink drop (View Transitions API).
+// Browsers without it, or with reduced motion, switch instantly.
 $('themeBtn').addEventListener('click',()=>{
-  applyTheme(document.body.getAttribute('data-theme')==='dark'?'light':'dark');
+  const next=document.body.getAttribute('data-theme')==='dark'?'light':'dark';
+  const ico=$('themeIcon'); ico.classList.remove('spin'); void ico.offsetWidth; ico.classList.add('spin');
+  if(!document.startViewTransition||window.matchMedia('(prefers-reduced-motion:reduce)').matches){ applyTheme(next); return; }
+  const r=$('themeIcon').getBoundingClientRect();
+  const x=r.left+r.width/2, y=r.top+r.height/2;
+  const R=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+  const D=Math.ceil(R/0.34);                          // ink blob fills ~68% of its box, so scale until it covers the far corner
+  const root=document.documentElement;
+  root.classList.add('theme-wipe');
+  const vt=document.startViewTransition(()=>applyTheme(next));
+  vt.ready.then(()=>{
+    const from={maskSize:'0px 0px',maskPosition:`${x}px ${y}px`,webkitMaskSize:'0px 0px',webkitMaskPosition:`${x}px ${y}px`};
+    const to={maskSize:`${D}px ${D}px`,maskPosition:`${x-D/2}px ${y-D/2}px`,webkitMaskSize:`${D}px ${D}px`,webkitMaskPosition:`${x-D/2}px ${y-D/2}px`};
+    root.animate([from,to],{duration:850,easing:'cubic-bezier(.45,0,.12,1)',fill:'forwards',pseudoElement:'::view-transition-new(root)'});
+  }).catch(()=>{});
+  vt.finished.finally(()=>root.classList.remove('theme-wipe'));
 });
 
 // ══════════════════════════════════

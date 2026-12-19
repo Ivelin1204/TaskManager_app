@@ -1073,11 +1073,14 @@ async function renderGroupDetail(){
   // Members bar
   const memberDocs=await Promise.all((currentGroup.members||[]).map(getUserDoc));
   const membersBar=$('groupMembersBar');
-  membersBar.innerHTML=memberDocs.map(u=>{
+  // Stacked faces that fan out on hover; past 6 members the rest collapse into a "+N" chip
+  const MAXF=6, shown=memberDocs.length>MAXF?memberDocs.slice(0,MAXF-1):memberDocs, rest=memberDocs.slice(shown.length);
+  const n=shown.length+(rest.length?1:0);
+  membersBar.innerHTML=`<div class="avatar-stack" style="--n:${n}">`+shown.map((u,i)=>{
     const nm=u.displayName||u.username;
     const st=u.photoURL?`background-image:url(${u.photoURL});background-size:cover;background-position:center;`:(u.avatarColor?`background:${u.avatarColor};`:'');
-    return `<div class="member-avatar" data-puid="${u.id}" data-pname="${esc(nm)}" style="${st}">${u.photoURL?'':esc(nm[0].toUpperCase())}</div>`;
-  }).join('');
+    return `<div class="member-avatar" data-puid="${u.id}" data-pname="${esc(nm)}" style="${st}--i:${i};">${u.photoURL?'':esc(nm[0].toUpperCase())}</div>`;
+  }).join('')+(rest.length?`<div class="member-avatar more" style="--i:${shown.length};" data-tip="${esc(rest.map(u=>u.displayName||u.username).join(', '))}" data-no-i18n>+${rest.length}</div>`:'')+`</div>`;
   watchPresence(currentGroup.members||[]);
   refreshPresenceDots();
   // Invite + copy-code buttons (built as one string — reassigning innerHTML twice would

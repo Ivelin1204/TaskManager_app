@@ -1168,3 +1168,15 @@ html.theme-wipe *,html.theme-wipe *::before,html.theme-wipe *::after{transition:
 }
 .theme-btn svg.spin{animation:themeSpin .6s cubic-bezier(.2,.8,.2,1);}
 @keyframes themeSpin{from{transform:rotate(-120deg) scale(.4);opacity:0;}to{transform:none;opacity:1;}}
+
+/* ═══ Group members: stacked avatars that fan out on hover ═══ */
+.avatar-stack{display:flex;align-items:center;padding:4px 8px 4px 2px;margin-right:2px;}
+.avatar-stack .member-avatar{width:34px;height:34px;font-size:12.5px;margin-left:-8px;z-index:calc(var(--n) - var(--i));
+  box-shadow:0 0 0 2.5px var(--pop);
+  transition:margin-left .5s cubic-bezier(.34,1.4,.5,1) calc(var(--i)*40ms),transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s;}
+.avatar-stack .member-avatar:first-child{margin-left:0;}
+.avatar-stack:hover .member-avatar:not(:first-child),.avatar-stack:focus-within .member-avatar:not(:first-child){margin-left:8px;}
+.avatar-stack:not(:hover) .member-avatar{transition-delay:calc((var(--n) - 1 - var(--i))*30ms),0s,0s;}
+.avatar-stack .member-avatar:hover{transform:translateY(-3px) scale(1.14);z-index:30;box-shadow:0 0 0 2.5px var(--pop),0 10px 20px -8px rgba(0,0,0,.55);}
+.avatar-stack .member-avatar.more{background:var(--bg-soft);color:var(--text-dim);font:700 11px 'Unbounded',sans-serif;}
+@media(prefers-reduced-motion:reduce){.avatar-stack .member-avatar{transition:none;}}

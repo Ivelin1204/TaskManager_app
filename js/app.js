@@ -638,10 +638,7 @@ function renderTaskList(){
 function renderAll(){
   renderStats();
   renderCategories();
-  $('taskList').style.display = viewMode==='calendar' ? 'none' : '';
-  $('calView').style.display = viewMode==='calendar' ? 'block' : 'none';
-  if(viewMode==='calendar') renderCalView();
-  else renderTaskList();
+  renderTaskList();
   renderNotifPanel();
   if(currentPage==='overview') renderOverview();
   else if(currentPage==='calendar') renderCalendarPage();
@@ -782,53 +779,14 @@ $('searchInput').addEventListener('input',e=>{ searchQ=e.target.value; renderTas
     renderTaskList();
   });
 });
-let calendarViewMonth = new Date();
-
-['viewList','viewGrid','viewCalendar'].forEach(id=>{
-  $(id)&&$(id).addEventListener('click',()=>{
-    viewMode=id==='viewList'?'list':id==='viewGrid'?'grid':'calendar';
+['viewList','viewGrid'].forEach(id=>{
+  $(id).addEventListener('click',()=>{
+    viewMode=id==='viewList'?'list':'grid';
     $('viewList').classList.toggle('active',viewMode==='list');
     $('viewGrid').classList.toggle('active',viewMode==='grid');
-    $('viewCalendar').classList.toggle('active',viewMode==='calendar');
-    $('taskList').style.display=viewMode==='calendar'?'none':'';
-    $('calView').style.display=viewMode==='calendar'?'block':'none';
-    if(viewMode==='calendar') renderCalView();
-    else renderTaskList();
+    renderTaskList();
   });
 });
-
-function renderCalView(){
-  const y=calendarViewMonth.getFullYear(), m=calendarViewMonth.getMonth();
-  $('calViewTitle').textContent=MONTHS[m]+' '+y;
-  $('calViewWeekdays').innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div style="text-align:center;font-size:11px;font-family:'Unbounded',sans-serif;font-weight:700;color:var(--text-faint);text-transform:uppercase">${d}</div>`).join('');
-  let off=new Date(y,m,1).getDay()-1; if(off<0)off=6;
-  const dim=new Date(y,m+1,0).getDate();
-  const prev=new Date(y,m,0).getDate();
-  const td=today();
-  const taskMap={};
-  getAllMyTasks().forEach(t=>{ if(t.due){ if(!taskMap[t.due])taskMap[t.due]=[]; taskMap[t.due].push(t); } });
-  let cells=[];
-  for(let i=off;i>0;i--) cells.push({d:prev-i+1,muted:true});
-  for(let d=1;d<=dim;d++) cells.push({d,iso:toISO(y,m,d)});
-  while(cells.length%7) cells.push({d:cells.length-off-dim+1,muted:true});
-  const grid=$('calViewGrid');
-  grid.innerHTML=cells.map(c=>{
-    const dayTasks=(!c.muted&&c.iso&&taskMap[c.iso])||[];
-    const isToday=c.iso===td;
-    const vis=dayTasks.slice(0,3), extra=dayTasks.length-vis.length;
-    return `<div class="cv-cell${c.muted?' cv-muted':''}${isToday?' cv-today':''}${dayTasks.length?' has-tasks':''}">
-      <div class="cv-day-num">${c.d}</div>
-      ${vis.map(t=>`<div class="cv-task-chip p${t.priority[0]}${t.completed?' done':''}" data-id="${t.id}" title="${esc(t.title)}">${esc(t.title)}</div>`).join('')}
-      ${extra>0?`<div class="cv-more">+${extra} more</div>`:''}
-    </div>`;
-  }).join('');
-  grid.querySelectorAll('.cv-task-chip[data-id]').forEach(el=>{
-    el.addEventListener('click',e=>{ e.stopPropagation(); const t=getAllMyTasks().find(x=>x.id===el.dataset.id); if(t) openTaskModal(t, t._groupId||null); });
-  });
-}
-
-$('calViewPrev').addEventListener('click',()=>{ calendarViewMonth.setMonth(calendarViewMonth.getMonth()-1); renderCalView(); });
-$('calViewNext').addEventListener('click',()=>{ calendarViewMonth.setMonth(calendarViewMonth.getMonth()+1); renderCalView(); });
 
 // Custom selects (priority & status)
 [['csCategory','csCatTrigger','csCatPanel','filterCat'],['csPriority','csPrioTrigger','csPrioPanel','filterPrio'],['csStatus','csStatusTrigger','csStatusPanel','filterStatus']].forEach(([wrapId,trigId,panId,varName])=>{

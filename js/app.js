@@ -1999,5 +1999,31 @@ function renderStatsPage(){
   $('stSplit').innerHTML=row('Personal','c',per.filter(x=>x.completed).length,per.length)+row('Groups','v',grp.filter(x=>x.completed).length,grp.length);
 }
 
+
+// ══════════════════════════════════
+//  ORIGIN-AWARE POPOVERS
+//  When a menu opens, its transform-origin is set to the centre of the button
+//  that opened it, so it grows out of that button. Flips upward near the bottom edge.
+// ══════════════════════════════════
+const POPS=[['task-actions-wrap','.more-menu','.more-btn'],['cs-wrap','.cs-panel','.cs-trigger'],['notif-wrap','.notif-panel','#notifBell']];
+function placePop(wrap,panel,trig){
+  if(!panel||!trig) return;
+  const canFlip=!wrap.classList.contains('notif-wrap');
+  panel.classList.remove('up');
+  const tr=trig.getBoundingClientRect(), wr=wrap.getBoundingClientRect();
+  const h=panel.offsetHeight, below=innerHeight-tr.bottom, above=tr.top;
+  if(canFlip&&h+20>below&&above>below) panel.classList.add('up');
+  const ox=tr.left-wr.left+tr.width/2-panel.offsetLeft;
+  const oy=tr.top-wr.top+tr.height/2-panel.offsetTop;
+  panel.style.transformOrigin=`${Math.round(ox)}px ${Math.round(oy)}px`;
+}
+new MutationObserver(ms=>{
+  for(const m of ms){
+    const w=m.target;
+    if(!w.classList||!w.classList.contains('open')||(m.oldValue||'').split(/\s+/).includes('open')) continue;
+    const def=POPS.find(([c])=>w.classList.contains(c));
+    if(def) placePop(w,w.querySelector(def[1]),w.querySelector(def[2]));
+  }
+}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class'],attributeOldValue:true});
 initTheme();
 })();
